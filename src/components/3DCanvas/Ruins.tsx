@@ -39,16 +39,16 @@ function Beacon() {
  */
 export function Ruins() {
   const puzzles = useStory((s) => s.puzzles)
-  const gearsRef = useRef<THREE.Group>(null)
+  const wheels = useRef<(THREE.Group | null)[]>([])
   const solarRingsRef = useRef<THREE.Group>(null)
   const coreCrystalRef = useRef<THREE.Mesh>(null)
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
-    // Hall of Gears rotational animation
-    if (gearsRef.current) {
-      gearsRef.current.rotation.z = t * (puzzles.gearsSolved ? 1.2 : 0.3)
-    }
+    // the water wheels barely creak until the puzzle is solved
+    wheels.current.forEach((w, i) => {
+      if (w) w.rotation.z = (i % 2 ? -1 : 1) * t * (puzzles.gearsSolved ? 1.2 : 0.08)
+    })
     // Solarium armillary rings animation
     if (solarRingsRef.current) {
       solarRingsRef.current.rotation.y = t * (puzzles.solariumCoreActivated ? 1.4 : 0.4)
@@ -207,8 +207,8 @@ export function Ruins() {
       >
         {/* Hall portico floor */}
         <Block position={[0, 0.15, 0]} size={[14, 0.3, 12]} color="#78716c" tex="paving" texScale={2} />
-        {/* Hall roof pediment */}
-        <Block position={[0, 4.8, 0]} size={[14.4, 0.4, 12.4]} color="#57534e" />
+        {/* open to the sky so the overhead camera can see in: just one beam across the far columns */}
+        <Block position={[0, 4.9, -4.5]} size={[12.2, 0.35, 0.9]} color="#57534e" />
 
         {/* 4 Portico columns */}
         {[-5.5, 5.5].map((x) =>
@@ -220,23 +220,21 @@ export function Ruins() {
           ))
         )}
 
-        {/* Twin Pressure Plates on the floor */}
-        <mesh position={[-2.5, 0.32, 0]}>
-          <cylinderGeometry args={[0.9, 0.9, 0.08, 16]} />
-          <meshStandardMaterial color={puzzles.gearsSolved ? '#8b5cf6' : '#475569'} emissive={puzzles.gearsSolved ? '#6d28d9' : '#000000'} emissiveIntensity={0.5} />
-        </mesh>
-        <mesh position={[2.5, 0.32, 0]}>
-          <cylinderGeometry args={[0.9, 0.9, 0.08, 16]} />
-          <meshStandardMaterial color={puzzles.gearsSolved ? '#8b5cf6' : '#475569'} emissive={puzzles.gearsSolved ? '#6d28d9' : '#000000'} emissiveIntensity={0.5} />
-        </mesh>
-
-        {/* Interlocking Stone Gears against the back wall */}
-        <group ref={gearsRef} position={[0, 2.6, 5.2]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[1.6, 1.6, 0.3, 12]} />
-            <meshStandardMaterial color="#64748b" metalness={0.4} roughness={0.7} />
-          </mesh>
-        </group>
+        {/* The three water wheels (Garden, Farm and Pond); they race once the water is shared fairly */}
+        {[-3.2, 0, 3.2].map((x, i) => (
+          <group key={x} ref={(g) => void (wheels.current[i] = g)} position={[x, 2.1, -4.4]}>
+            <mesh>
+              <torusGeometry args={[1.25, 0.16, 8, 24]} />
+              <meshStandardMaterial color={puzzles.gearsSolved ? '#a78bfa' : '#64748b'} metalness={0.4} roughness={0.6} />
+            </mesh>
+            {[0, 1, 2, 3].map((n) => (
+              <mesh key={n} rotation={[0, 0, (n * Math.PI) / 4]}>
+                <boxGeometry args={[2.5, 0.16, 0.16]} />
+                <meshStandardMaterial color="#475569" />
+              </mesh>
+            ))}
+          </group>
+        ))}
 
         {/* Keystone pedestal in center */}
         <Block position={[0, 0.65, 0]} size={[1.0, 0.7, 1.0]} color="#475569" />
@@ -244,7 +242,7 @@ export function Ruins() {
           <octahedronGeometry args={[0.3, 0]} />
           <meshStandardMaterial color={puzzles.gearsSolved ? '#a855f7' : '#64748b'} emissive={puzzles.gearsSolved ? '#7c3aed' : '#000000'} emissiveIntensity={0.8} />
         </mesh>
-        <Sign3D text="⚙️ Hall of Water Wheels" position={[0, 3.6, -5.2]} width={2.0} height={0.4} bg="#3b0764" border="#c084fc" />
+        <Sign3D text="⚙️ Hall of Water Wheels" position={[0, 4.9, -4]} width={2.4} height={0.4} bg="#3b0764" border="#c084fc" />
       </group>
 
       {/* ---------------------------------------------------------------- */}

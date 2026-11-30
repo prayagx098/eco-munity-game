@@ -24,7 +24,7 @@ export interface Site {
 export const SITES: Record<PuzzleKey, Site> = {
   deskInspected: { x: 4.6, z: -15.4, range: 2.6, label: "Open Thorne's old desk", emoji: '🗄️' },
   meridianSolved: { x: -2.6, z: -3.4, range: 4.4, label: 'Turn the Four Watchers', emoji: '🧭' },
-  sentinelOpened: { x: 42, z: -44, range: 2.8, label: "Study the Old Tree's chest", emoji: '🌳' },
+  sentinelOpened: { x: 42, z: -39, range: 2.8, label: "Study the Old Tree's chest", emoji: '🌳' },
   sluiceOpened: { x: 24.5, z: -26, range: 2.8, label: 'Work the old water gate', emoji: '💧' },
   beachMirrorAligned: { x: 52, z: 22.5, range: 2.8, label: 'Aim the bronze mirrors', emoji: '🪞' },
   canyonGateUnlocked: { x: 0, z: 81.5, range: 3.2, label: 'Read the Valley Gate', emoji: '⛰️' },

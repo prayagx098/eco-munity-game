@@ -133,7 +133,8 @@ export function Outskirts() {
       const a = (i / 46) * Math.PI * 2 + (r() - 0.5) * 0.1
       const dist = 150 + r() * 70
       const x = Math.cos(a) * dist
-      const z = Math.sin(a) * dist
+      // the southern range stands further back, beyond the valley
+      const z = Math.sin(a) * dist + (Math.sin(a) > 0.2 ? 110 : 0)
       const h = 26 + r() * 30
       const w = 30 + r() * 30
       const far = (dist - 150) / 70
@@ -156,7 +157,7 @@ export function Outskirts() {
       const m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
       const x = (Math.cos(a) / m) * ring
       let z = (Math.sin(a) / m) * ring
-      if (z > 50) z += 65
+      if (z > 50) z += 100
       if (x > WORLD_HALF - 4) continue // the east side is the sea
       const h = 7 + r() * 9
       const w = 20 + r() * 18

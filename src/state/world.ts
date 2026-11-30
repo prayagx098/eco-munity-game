@@ -570,7 +570,7 @@ export interface Zone extends Rect {
 /** First match wins, so put small zones before big ones */
 export const ZONES: Zone[] = [
   { id: 'gears', name: 'Hall of Water Wheels', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
-  { id: 'sanctuary', name: 'Sunken Sanctuary Solarium', emoji: '✨', x0: -22, x1: 22, z0: 116, z1: 138 },
+  { id: 'sanctuary', name: 'Sunken Sanctuary', emoji: '✨', x0: -22, x1: 22, z0: 116, z1: 138 },
   { id: 'canyon', name: 'The Canyon Pass', emoji: '⛰️', x0: -35, x1: 35, z0: 75, z1: 92 },
   { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: -75, x1: 75, z0: 92, z1: 145 },
   { id: 'store', name: 'CYBERSQUARE Store', emoji: '🛍️', x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
