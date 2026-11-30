@@ -506,10 +506,28 @@ function tick() {
   else if (now.stage === 'outro') useStory.setState({ dialog: { lines: fill(CHAPTERS[now.chapter].outro), i: 0, then: 'outro' } })
 }
 
-useGame.subscribe(tick)
+if (typeof window !== 'undefined') {
+  queueMicrotask(() => {
+    useGame.subscribe(tick)
+  })
+}
 useStory.subscribe((s, p) => {
   if (s.stage !== p.stage || s.dialog !== p.dialog || s.ready !== p.ready || s.puzzles !== p.puzzles) tick()
 })
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('eco-puzzle', (e: Event) => {
+    const id = (e as CustomEvent).detail?.id
+    if (id === 'desk') triggerInspectDesk()
+    else if (id === 'meridian') triggerMeridianPillars()
+    else if (id === 'sentinel') triggerSentinelChest()
+    else if (id === 'sluice') triggerSluiceLever()
+    else if (id === 'mirror') triggerBeachMirror()
+    else if (id === 'gate') triggerCanyonGate()
+    else if (id === 'gears') triggerGearPuzzle()
+    else if (id === 'solarium') triggerSolariumCore()
+  })
+}
 
 /** Interactive puzzle trigger functions with close-up cinematic camera */
 

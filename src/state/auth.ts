@@ -233,12 +233,16 @@ function flushData(keepalive = false) {
   const g = useGame.getState()
   void api('/api/me/data', { method: 'PUT', keepalive, body: JSON.stringify({ data: { profile: g.profile, wallet: g.wallet, badges: g.badges, meta: useMeta.getState().exportData() } }) }).catch(() => {})
 }
-useGame.subscribe((s, p) => {
-  if (applying || useAuth.getState().status !== 'in') return
-  if (s.wallet === p.wallet && s.profile === p.profile && s.badges === p.badges) return
-  if (timer) clearTimeout(timer)
-  timer = setTimeout(() => flushData(), 1500)
-})
+if (typeof window !== 'undefined') {
+  queueMicrotask(() => {
+    useGame.subscribe((s, p) => {
+      if (applying || useAuth.getState().status !== 'in') return
+      if (s.wallet === p.wallet && s.profile === p.profile && s.badges === p.badges) return
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => flushData(), 1500)
+    })
+  })
+}
 useMeta.subscribe((s, p) => {
   if (applying || useAuth.getState().status !== 'in') return
   if (s.missions === p.missions && s.streak === p.streak && s.week === p.week && s.forest === p.forest) return

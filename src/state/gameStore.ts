@@ -26,16 +26,6 @@ import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet
 import { PROJECT_BY_ID, type Program } from './projects'
 import { PROJECT_COINS, QUIZ_CAP, QUIZ_COIN, dailyOf, initEarning } from './earn'
 import { GOOD_BY_ID, READ_FACTS, pickMaterials, usedSlots } from './goods'
-import {
-  triggerInspectDesk,
-  triggerMeridianPillars,
-  triggerSentinelChest,
-  triggerSluiceLever,
-  triggerBeachMirror,
-  triggerCanyonGate,
-  triggerGearPuzzle,
-  triggerSolariumCore,
-} from './story'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -1659,28 +1649,16 @@ export const useGame = create<GameState>()((set, get) => {
           get().startQuizBowl()
           return
         case 'puzzle-desk':
-          triggerInspectDesk()
-          return
         case 'puzzle-meridian':
-          triggerMeridianPillars()
-          return
         case 'puzzle-sentinel':
-          triggerSentinelChest()
-          return
         case 'puzzle-sluice':
-          triggerSluiceLever()
-          return
         case 'puzzle-mirror':
-          triggerBeachMirror()
-          return
         case 'puzzle-gate':
-          triggerCanyonGate()
-          return
         case 'puzzle-gears':
-          triggerGearPuzzle()
-          return
         case 'puzzle-solarium':
-          triggerSolariumCore()
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('eco-puzzle', { detail: { id: n.targetId } }))
+          }
           return
       }
     },
