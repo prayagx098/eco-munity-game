@@ -37,6 +37,58 @@ export const player = {
 /** Bicycle bell ring timestamp and position (causes nearby NPCs to wave or move aside) */
 export const lastBellRing = { time: 0, x: 0, z: 0 }
 
+/** Cinematic close-up camera sequence for discoveries and environmental puzzle milestones */
+export interface CinematicState {
+  active: boolean
+  targetX: number
+  targetY: number
+  targetZ: number
+  eyeX: number
+  eyeY: number
+  eyeZ: number
+  duration: number
+  elapsed: number
+  title: string
+  subtitle: string
+  onFinish?: () => void
+}
+
+export const cinematic: CinematicState = {
+  active: false,
+  targetX: 0,
+  targetY: 0,
+  targetZ: 0,
+  eyeX: 0,
+  eyeY: 0,
+  eyeZ: 0,
+  duration: 3.2,
+  elapsed: 0,
+  title: '',
+  subtitle: '',
+}
+
+export function triggerCinematic(
+  target: [number, number, number],
+  offset: [number, number, number] = [3.2, 2.4, 3.2],
+  duration = 3.4,
+  title = '',
+  subtitle = '',
+  onFinish?: () => void
+) {
+  cinematic.active = true
+  cinematic.targetX = target[0]
+  cinematic.targetY = target[1]
+  cinematic.targetZ = target[2]
+  cinematic.eyeX = target[0] + offset[0]
+  cinematic.eyeY = target[1] + offset[1]
+  cinematic.eyeZ = target[2] + offset[2]
+  cinematic.duration = duration
+  cinematic.elapsed = 0
+  cinematic.title = title
+  cinematic.subtitle = subtitle
+  cinematic.onFinish = onFinish
+}
+
 /** Bin reaction states for wobble feedback and green sparkle fireworks */
 export const wobbleBinState = { slotId: null as string | null, time: 0 }
 export const binSparkleState = { slotId: null as string | null, time: 0 }

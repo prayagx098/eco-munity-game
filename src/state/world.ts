@@ -7,6 +7,10 @@
  */
 
 export const WORLD_HALF = 80
+export const WORLD_MIN_X = -80
+export const WORLD_MAX_X = 80
+export const WORLD_MIN_Z = -80
+export const WORLD_MAX_Z = 145
 
 export type XZ = [number, number]
 
@@ -558,6 +562,10 @@ export interface Zone extends Rect {
 
 /** First match wins, so put small zones before big ones */
 export const ZONES: Zone[] = [
+  { id: 'gears', name: 'Hall of Gears', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
+  { id: 'sanctuary', name: 'Sunken Sanctuary Solarium', emoji: '✨', x0: -22, x1: 22, z0: 116, z1: 138 },
+  { id: 'canyon', name: 'The Canyon Pass', emoji: '⛰️', x0: -35, x1: 35, z0: 75, z1: 92 },
+  { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: -75, x1: 75, z0: 92, z1: 145 },
   { id: 'store', name: 'CYBERSQUARE Store', emoji: '🛍️', x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
   { id: 'beach', name: 'Sunset Beach', emoji: '🏖️', ...BEACH },
   { id: 'learning', name: 'Learning Corner', emoji: '📚', x0: -20, x1: 28, z0: -WORLD_HALF, z1: -43 },
@@ -589,6 +597,16 @@ export const PATHS: Rect[] = [
   { x0: 9, x1: 55, z0: -1.5, z1: 1.5 }, // east (to the beach)
   { x0: -1.5, x1: 1.5, z0: LEARNING_CORNER.z1, z1: -24.5 }, // north to the Learning Centre
   { x0: -1.5, x1: 1.5, z0: 6, z1: 45.5 }, // south (over the bridge)
+  // path continuing through Whispering Woods to the canyon pass
+  { x0: -2, x1: 2, z0: 45.5, z1: 82 },
+  // the ancient arch bridge across the gorge
+  { x0: -3.5, x1: 3.5, z0: 82, z1: 96 },
+  // ancient ruins central avenue
+  { x0: -3.5, x1: 3.5, z0: 96, z1: 116 },
+  // branch avenue to Hall of Gears
+  { x0: -28, x1: -3.5, z0: 106, z1: 112 },
+  // Sunken Sanctuary courtyard
+  { x0: -16, x1: 16, z0: 116, z1: 136 },
   // service roads for the waste trucks
   { x0: -20.5, x1: -11.2, z0: -27.3, z1: -25.7 },
   { x0: -42.8, x1: -27.8, z0: -27.3, z1: -25.7 }, // service road to the Eco Waste Hub
@@ -718,6 +736,9 @@ const PROP_RECTS: Rect[] = [
   // "road closed" barriers
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, -WORLD_HALF + 1.3, -WORLD_HALF + 1.5),
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, WORLD_HALF - 1.5, WORLD_HALF - 1.3),
+  // canyon chasm on both sides of the arch bridge
+  { x0: WORLD_MIN_X, x1: -3.6, z0: 83.5, z1: 91 },
+  { x0: 3.6, x1: WORLD_MAX_X, z0: 83.5, z1: 91 },
   // the cross roads also end in barriers
   ...ROADS_EW.flatMap((r) => [thin(-WORLD_HALF + 1.3, -WORLD_HALF + 1.5, r.z - ROAD_W / 2, r.z + ROAD_W / 2), thin(WORLD_HALF - 1.5, WORLD_HALF - 1.3, r.z - ROAD_W / 2, r.z + ROAD_W / 2)]),
 ]
@@ -752,11 +773,25 @@ export const OBSTACLE_CIRCLES: Circle[] = [
   ...TREES.map(([x, z, s]) => ({ x, z, r: 0.9 * s })),
   ...WIND_TURBINES.map(([x, z]) => ({ x, z, r: 1 })),
   ...BIN_SLOTS.map((b) => ({ x: b.x, z: b.z, r: 0.42 })),
+  // Canyon Gate Monolith
+  { x: 0, z: 81.5, r: 0.9 },
+  // Arch Bridge balustrade pillars
+  { x: -3.8, z: 82, r: 0.5 },
+  { x: 3.8, z: 82, r: 0.5 },
+  { x: -3.8, z: 96, r: 0.5 },
+  { x: 3.8, z: 96, r: 0.5 },
+  // Hall of Gears columns
+  { x: -28, z: 104, r: 0.8 },
+  { x: -28, z: 114, r: 0.8 },
+  { x: -16, z: 104, r: 0.8 },
+  { x: -16, z: 114, r: 0.8 },
+  // Solarium Core pedestal
+  { x: 0, z: 126, r: 1.4 },
 ]
 
 /** True if a circle of radius r at (x,z) hits anything solid. If fromX,fromZ are given, stepping away from overlapping obstacles is allowed */
 export function collides(x: number, z: number, r = 0.4, fromX?: number, fromZ?: number): boolean {
-  if (Math.abs(x) > WORLD_HALF - r || Math.abs(z) > WORLD_HALF - r) return true
+  if (x < WORLD_MIN_X + r || x > WORLD_MAX_X - r || z < WORLD_MIN_Z + r || z > WORLD_MAX_Z - r) return true
   for (const o of OBSTACLE_RECTS) {
     if (airborne.h > (LOW_HEIGHT.get(o) ?? Infinity)) continue
     const cx = Math.max(o.x0, Math.min(x, o.x1))
@@ -838,6 +873,11 @@ export function groundY(x: number, z: number): number {
   h = Math.max(h, 0.34 * (1 - smooth(distToRect(x, z, LEARNING_CORNER) / 0.9)))
   // sand sits a little higher than grass
   if (x >= BEACH.x0 && x <= BEACH.x1 && z >= BEACH.z0 && z <= BEACH.z1) h = Math.max(h, 0.03)
+  // ancient canyon arch bridge (deck top 0.42)
+  if (Math.abs(x) <= 3.5 && z >= 81.5 && z <= 96.5) {
+    const k = Math.min(smooth((z - 81.5) / 2), smooth((96.5 - z) / 2))
+    h = Math.max(h, 0.42 * k)
+  }
   return h
 }
 

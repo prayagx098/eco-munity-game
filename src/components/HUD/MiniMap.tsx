@@ -51,6 +51,17 @@ const MapStatic = memo(function MapStatic({ dot }: { dot: number }) {
   return (
     <>
         <rect x={-W - 1} y={-W - 1} width={W * 2 + 2} height={W * 2 + 2} fill="#86d45a" rx={2} />
+        {/* The Ancient Valley southern expansion ground */}
+        <rect x={-W - 1} y={W - 1} width={W * 2 + 2} height={66} fill="#62b33e" rx={2} />
+        {/* Canyon gorge chasm */}
+        <rect x={-W} y={84} width={W - 3.5} height={7} fill="#1e293b" />
+        <rect x={3.5} y={84} width={W - 3.5} height={7} fill="#1e293b" />
+        {/* Canyon Arch bridge */}
+        <rect x={-3.5} y={82} width={7} height={14} fill="#a8a29e" />
+        {/* Hall of Gears */}
+        <rect x={-31} y={103} width={14} height={10} fill="#64748b" rx={1} />
+        {/* Sunken Sanctuary Solarium */}
+        <circle cx={0} cy={126} r={10} fill="#475569" stroke="#f59e0b" strokeWidth={0.6} />
         <rect x={-W} y={-W} width={16} height={W * 2} fill="#c9e8a8" />
         {/* water */}
         <rect x={-W} y={RIVER.z0} width={W * 2} height={RIVER.z1 - RIVER.z0} fill="#3fa9e0" />
@@ -90,7 +101,7 @@ function MapSvg({ big }: { big?: boolean }) {
   const k = 0.72
   const sx = k * (player.x - player.z)
   const sy = k * (player.x + player.z)
-  const viewBox = big ? '-96 -66 192 132' : `${sx - 22} ${sy - 15} 44 30`
+  const viewBox = big ? '-105 -65 210 180' : `${sx - 22} ${sy - 15} 44 30`
   const thirsty = GARDEN_PLOTS.filter((p) => s.plots[p.id] >= 60)
   const dot = big ? 1 : 1.4
   return (

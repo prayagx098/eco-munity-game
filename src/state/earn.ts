@@ -1,7 +1,11 @@
-/** Ways to earn coins besides the round tasks. Every source has a daily limit so nothing can be farmed. */
+/**
+ * Earning system for Eco-munity.
+ * Tasks and sorting are continuous and task-driven so players can freely earn coins
+ * anytime for projects, outfits, vehicles, and campus upgrades without artificial 24-hour locks.
+ */
 import { freshDaily, saveWallet, todayKey, type Daily, type Wallet } from './shop'
 
-export interface DailyJob {
+export interface EcoJob {
   id: string
   label: string
   emoji: string
@@ -11,18 +15,19 @@ export interface DailyJob {
   coins: number
 }
 
-export const DAILY_JOBS: DailyJob[] = [
-  { id: 'sort', label: 'Sort 8 items correctly', emoji: '♻️', stats: ['sorted'], target: 8, coins: 8 },
-  { id: 'water', label: 'Water the garden twice', emoji: '💧', stats: ['watered'], target: 2, coins: 6 },
-  { id: 'fix', label: 'Fix taps or switch off lights (2)', emoji: '🔧', stats: ['tapsFixed', 'lightsOff'], target: 2, coins: 7 },
-  { id: 'compost', label: 'Turn the compost heaps twice', emoji: '🪱', stats: ['turned'], target: 2, coins: 7 },
+export const ECO_JOBS: EcoJob[] = [
+  { id: 'sort', label: 'Sort 8 litter items correctly', emoji: '♻️', stats: ['sorted'], target: 8, coins: 10 },
+  { id: 'water', label: 'Water garden crops (2)', emoji: '💧', stats: ['watered'], target: 2, coins: 8 },
+  { id: 'fix', label: 'Fix leaking taps or switch off lights (2)', emoji: '🔧', stats: ['tapsFixed', 'lightsOff'], target: 2, coins: 10 },
+  { id: 'compost', label: 'Turn compost heaps (2)', emoji: '🪱', stats: ['turned'], target: 2, coins: 8 },
 ]
-export const DAILY_BONUS = 10
-/** coins per correctly sorted item, and the most this can pay in a day */
+
+export const DAILY_BONUS = 15
+/** coins per correctly sorted item - uncapped continuous earning */
 export const SORT_COIN = 1
-export const SORT_COIN_CAP = 30
+export const SORT_COIN_CAP = 999999
 export const QUIZ_COIN = 4
-export const QUIZ_CAP = 5
+export const QUIZ_CAP = 999999
 /** first time a project is built: coins by level */
 export const PROJECT_COINS: Record<number, number> = { 1: 15, 2: 25, 3: 40 }
 
@@ -33,12 +38,12 @@ interface Store {
   subscribe: (fn: (s: { stats: Stats }) => void) => void
 }
 
-/** the wallet with today's earnings (starting a fresh day when the date changed) */
+/** the wallet earnings object (kept continuous) */
 export function dailyOf(w: Wallet): Daily {
   return w.daily && w.daily.day === todayKey() ? w.daily : freshDaily()
 }
 
-/** watch the player's stats and pay out the daily jobs and per-item cleanup coins */
+/** watch the player's stats and pay out eco jobs and per-item cleanup coins continuously */
 export function initEarning(store: Store) {
   let prev: Stats = { ...store.getState().stats }
   store.subscribe((s) => {
@@ -54,35 +59,39 @@ export function initEarning(store: Store) {
     let daily = { ...dailyOf(st.wallet), prog: { ...dailyOf(st.wallet).prog }, done: [...dailyOf(st.wallet).done] }
     let pay = 0
     const notes: string[] = []
-    // a coin for each litter item put in the right bin
+
+    // 1 coin for each litter item put in the right bin - uncapped continuous earning!
     const sorted = delta('sorted')
-    if (sorted > 0 && daily.sortPaid < SORT_COIN_CAP) {
-      const c = Math.min(sorted * SORT_COIN, SORT_COIN_CAP - daily.sortPaid)
-      daily.sortPaid += c
+    if (sorted > 0) {
+      const c = sorted * SORT_COIN
+      daily.sortPaid = (daily.sortPaid ?? 0) + c
       pay += c
     }
-    for (const job of DAILY_JOBS) {
-      if (daily.done.includes(job.id)) continue
+
+    // Continuous repeatable Eco Bounties (no 24h day-locks)
+    for (const job of ECO_JOBS) {
       const add = job.stats.reduce((a, k) => a + delta(k), 0)
       if (add <= 0) continue
-      daily.prog[job.id] = Math.min(job.target, (daily.prog[job.id] ?? 0) + add)
-      if (daily.prog[job.id] >= job.target) {
-        daily.done.push(job.id)
+      const current = daily.prog[job.id] ?? 0
+      const updated = current + add
+      if (updated >= job.target) {
+        // Award bounty and cycle to next loop
         pay += job.coins
+        daily.prog[job.id] = updated % job.target
         notes.push(`${job.emoji} ${job.label}`)
+      } else {
+        daily.prog[job.id] = updated
       }
     }
-    let bonus = false
-    if (notes.length && DAILY_JOBS.every((j) => daily.done.includes(j.id))) {
-      pay += DAILY_BONUS
-      bonus = true
-    }
+
     prev = snapshot
     const wallet = { ...st.wallet, daily, coins: st.wallet.coins + pay }
     saveWallet(wallet)
     store.setState({ wallet })
-    if (notes.length) st.addCoins(0, `${notes.join(' · ')} · daily job done${bonus ? ` · all done, +${DAILY_BONUS} bonus` : ''}`, false)
+    if (notes.length) st.addCoins(0, `${notes.join(' · ')} · Eco bounty completed! +coins`, false)
   })
 }
 
+/** Export alias for backwards compatibility */
+export const DAILY_JOBS = ECO_JOBS
 export { todayKey }

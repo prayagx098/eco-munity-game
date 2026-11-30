@@ -7,7 +7,7 @@ import { PerformanceMonitor, Stats } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { useGame, dayPhase, getTownEcoStatus } from '../../state/gameStore'
-import { env, player, touchInput, view } from '../../state/sceneRegistry'
+import { env, player, touchInput, view, cinematic } from '../../state/sceneRegistry'
 import { useView } from '../../state/viewMode'
 import { groundY } from '../../state/world'
 import { PRESETS, usePreset, useSettings } from '../../state/settings'
@@ -44,6 +44,7 @@ import { Signposts } from './Signposts'
 import { School, SportsGround } from './School'
 import { Store } from './Store'
 import { GreenHeart } from './GreenHeart'
+import { Ruins } from './Ruins'
 import { Gadgets } from './Gadgets'
 import { Heaps } from './Fun'
 import { Bursts, Fireflies, Floaters } from './Effects'
@@ -176,6 +177,50 @@ function FollowCamera() {
     if (touchInput.lookActive) {
       view.yaw -= touchInput.lookX * 3.4 * dt
       view.pitch = THREE.MathUtils.clamp(view.pitch + touchInput.lookY * 2.4 * dt, 0.05, 1.0)
+    }
+
+    // Cinematic close-up camera sequence during relic / mechanism discoveries
+    if (cinematic.active) {
+      cinematic.elapsed += dt
+      const p = Math.min(1, cinematic.elapsed / cinematic.duration)
+      if (cinematic.elapsed >= cinematic.duration) {
+        cinematic.active = false
+        cinematic.onFinish?.()
+      } else {
+        const ease = p < 0.2 ? p / 0.2 : p > 0.82 ? (1 - p) / 0.18 : 1
+        const smoothK = ease * ease * (3 - 2 * ease)
+        const orbit = (p - 0.5) * 0.35
+        const cosO = Math.cos(orbit)
+        const sinO = Math.sin(orbit)
+        const ox = cinematic.eyeX - cinematic.targetX
+        const oz = cinematic.eyeZ - cinematic.targetZ
+        const rotX = ox * cosO - oz * sinO
+        const rotZ = ox * sinO + oz * cosO
+
+        const cinEye = new THREE.Vector3(cinematic.targetX + rotX, cinematic.eyeY + Math.sin(p * Math.PI) * 0.3, cinematic.targetZ + rotZ)
+        const cinLook = new THREE.Vector3(cinematic.targetX, cinematic.targetY, cinematic.targetZ)
+
+        if (view.mode === 'iso' && (camera as THREE.OrthographicCamera).isOrthographicCamera) {
+          target.current.x += (cinematic.targetX - target.current.x) * (0.08 * smoothK + 0.02)
+          target.current.z += (cinematic.targetZ - target.current.z) * (0.08 * smoothK + 0.02)
+          camera.position.copy(target.current).add(CAM_OFFSET)
+          camera.lookAt(target.current)
+          const cam = camera as THREE.OrthographicCamera
+          const fit = THREE.MathUtils.clamp(Math.min(size.width / 1440, size.height / 860), 0.55, 1.4)
+          const targetZoom = view.zoom * 1.35 * fit
+          cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 6)
+          cam.updateProjectionMatrix()
+          return
+        }
+
+        if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+          const camLerp = Math.min(1, dt * 6)
+          camera.position.lerp(cinEye, camLerp)
+          look.current.lerp(cinLook, camLerp)
+          camera.lookAt(look.current)
+          return
+        }
+      }
     }
 
     const reduced = useSettings.getState().access.reducedMotion
@@ -465,6 +510,7 @@ export function GameCanvas() {
       <Gadgets />
       <EcoHub />
       <GreenHeart />
+      <Ruins />
       <Trucks />
       <Farm />
       <Trees />

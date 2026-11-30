@@ -26,6 +26,16 @@ import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet
 import { PROJECT_BY_ID, type Program } from './projects'
 import { PROJECT_COINS, QUIZ_CAP, QUIZ_COIN, dailyOf, initEarning } from './earn'
 import { GOOD_BY_ID, READ_FACTS, pickMaterials, usedSlots } from './goods'
+import {
+  triggerInspectDesk,
+  triggerMeridianPillars,
+  triggerSentinelChest,
+  triggerSluiceLever,
+  triggerBeachMirror,
+  triggerCanyonGate,
+  triggerGearPuzzle,
+  triggerSolariumCore,
+} from './story'
 
 /* ------------------------------------------------------------------ */
 /* Types                                                                */
@@ -122,7 +132,7 @@ export interface Weather {
   storm: boolean
 }
 
-export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks'
+export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle-desk' | 'puzzle-meridian' | 'puzzle-sentinel' | 'puzzle-sluice' | 'puzzle-mirror' | 'puzzle-gate' | 'puzzle-gears' | 'puzzle-solarium'
 
 export interface FootballMatch {
   red: number
@@ -758,6 +768,16 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
       x: bowlPos[0],
       z: bowlPos[1],
     })
+
+    // 5. Thorne's Archeological Mystery Puzzles & Relics
+    add(dist(-3, -21), 2.8, { kind: 'puzzle-desk', targetId: 'desk', label: "Inspect Thorne's Study Desk", emoji: '📜', x: -3, z: -21 })
+    add(dist(0, 0), 3.2, { kind: 'puzzle-meridian', targetId: 'meridian', label: 'Rotate Guardian Pillars / Align Meridian', emoji: '☀️', x: 0, z: 0 })
+    add(dist(42, -44), 2.8, { kind: 'puzzle-sentinel', targetId: 'sentinel', label: 'Open Sentinel Stone Chest', emoji: '🌲', x: 42, z: -44 })
+    add(dist(24.5, -26), 2.8, { kind: 'puzzle-sluice', targetId: 'sluice', label: 'Pull Aqueduct Sluice Lever', emoji: '🗝️', x: 24.5, z: -26 })
+    add(dist(54, 20), 2.8, { kind: 'puzzle-mirror', targetId: 'mirror', label: 'Adjust Sea Cave Sun Mirror', emoji: '🪨', x: 54, z: 20 })
+    add(dist(0, 81.5), 3.2, { kind: 'puzzle-gate', targetId: 'gate', label: 'Insert Glyph Tablet into Gate Monolith', emoji: '⛰️', x: 0, z: 81.5 })
+    add(dist(-24, 108), 3.5, { kind: 'puzzle-gears', targetId: 'gears', label: 'Activate Hydraulic Gears', emoji: '⚙️', x: -24, z: 108 })
+    add(dist(0, 126), 4.2, { kind: 'puzzle-solarium', targetId: 'solarium', label: 'Activate Solarium Core', emoji: '✨', x: 0, z: 126 })
     // villagers only wave hello (see NPCs.tsx); the story characters below can still be talked to
   }
   if (!options.length) return null
@@ -1637,6 +1657,30 @@ export const useGame = create<GameState>()((set, get) => {
           return
         case 'quiz-bowl':
           get().startQuizBowl()
+          return
+        case 'puzzle-desk':
+          triggerInspectDesk()
+          return
+        case 'puzzle-meridian':
+          triggerMeridianPillars()
+          return
+        case 'puzzle-sentinel':
+          triggerSentinelChest()
+          return
+        case 'puzzle-sluice':
+          triggerSluiceLever()
+          return
+        case 'puzzle-mirror':
+          triggerBeachMirror()
+          return
+        case 'puzzle-gate':
+          triggerCanyonGate()
+          return
+        case 'puzzle-gears':
+          triggerGearPuzzle()
+          return
+        case 'puzzle-solarium':
+          triggerSolariumCore()
           return
       }
     },

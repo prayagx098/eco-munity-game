@@ -24,6 +24,10 @@ export function Ground() {
       <Block position={[0, -0.5, 0]} size={[SIZE, 1, SIZE]} color={GRASS} cast={false} roughness={0.9} tex="grass" texScale={5} bump={0.6} />
       <Block position={[0, -1.6, 0]} size={[SIZE + 0.4, 1.2, SIZE + 0.4]} color="#8a5a2b" cast={false} tex="soil" texScale={3} />
 
+      {/* Southern expansion: The Ancient Valley ground slab (GTA-style country transition) */}
+      <Block position={[0, -0.5, 112.5]} size={[SIZE, 1, 66]} color="#68b843" cast={false} roughness={0.9} tex="grass" texScale={5} bump={0.6} />
+      <Block position={[0, -1.6, 112.5]} size={[SIZE + 0.4, 1.2, 66.4]} color="#6b4c2b" cast={false} tex="soil" texScale={3} />
+
       {/* Maple Street pavement */}
       <Block position={[-37, 0.02, 0]} size={[16, 0.04, SIZE]} color="#c9e8a8" cast={false} tex="grass" texScale={5} />
       {sideSegs.flatMap(([a, b]) => [

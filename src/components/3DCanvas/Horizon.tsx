@@ -155,7 +155,8 @@ export function Outskirts() {
       const ring = WORLD_HALF + 24 + r() * 30
       const m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
       const x = (Math.cos(a) / m) * ring
-      const z = (Math.sin(a) / m) * ring
+      let z = (Math.sin(a) / m) * ring
+      if (z > 50) z += 65
       if (x > WORLD_HALF - 4) continue // the east side is the sea
       const h = 7 + r() * 9
       const w = 20 + r() * 18
@@ -197,8 +198,9 @@ export function Outskirts() {
     for (let t = -WORLD_HALF; t <= WORLD_HALF; t += 2.6) {
       for (const side of ['n', 's', 'w', 'e'] as const) {
         const x = side === 'w' ? -WORLD_HALF - 0.1 : side === 'e' ? WORLD_HALF + 0.1 : t
-        const z = side === 'n' ? -WORLD_HALF - 0.1 : side === 's' ? WORLD_HALF + 0.1 : t
+        const z = side === 'n' ? -WORLD_HALF - 0.1 : side === 's' ? 145 + 0.1 : t
         if (side === 'e') continue // sea / beach side
+        if (side === 's' && Math.abs(x) < 22) continue // keep the canyon pass wide open!
         if ((side === 'n' || side === 's') && Math.abs(x - ROAD_X) < 5.4) continue // road gate
         if (side === 'w' && Math.abs(z - (RIVER.z0 + RIVER.z1) / 2) < 4.2) continue
         if (side === 'w' && ROADS_EW.some((r) => Math.abs(z - r.z) < 5.4)) continue

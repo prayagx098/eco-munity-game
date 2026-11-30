@@ -7,6 +7,7 @@ import { MiniMap } from './MiniMap'
 import { TaskPopup } from './TaskList'
 import { Toasts } from './Toasts'
 import { StoryBook, StoryDialog, StoryTracker } from './Story'
+import { CinematicOverlay } from './CinematicOverlay'
 import { HelpPopup } from './HelpCard'
 import { ChatPanel } from './ChatPanel'
 import { Captions, InteractPrompt, ZoneBanner } from './Prompts'
@@ -77,6 +78,7 @@ export function HUD() {
 
       <TaskPopup />
       <VoiceBar />
+      <CinematicOverlay />
       <StoryBook />
       <StoryDialog />
       <Suspense fallback={null}>
