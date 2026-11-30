@@ -89,6 +89,21 @@ export function triggerCinematic(
   cinematic.onFinish = onFinish
 }
 
+/** A conversation the camera should frame: face to face with someone at (x, z), or a phone call */
+export const conversation = {
+  mode: 'none' as 'none' | 'talk' | 'phone',
+  x: 0,
+  z: 0,
+  speaker: '',
+  /** the story started it, so the story ends it */
+  story: false,
+  /** a short chat with a neighbour ends at this time (performance.now) */
+  until: 0,
+}
+
+/** While a puzzle is open the camera frames it from above, so its pieces can be seen and tapped */
+export const focus = { active: false, x: 0, y: 1, z: 0, view: 8 }
+
 /** Bin reaction states for wobble feedback and green sparkle fireworks */
 export const wobbleBinState = { slotId: null as string | null, time: 0 }
 export const binSparkleState = { slotId: null as string | null, time: 0 }

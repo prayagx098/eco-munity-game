@@ -7,9 +7,9 @@ import { PerformanceMonitor, Stats } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { useGame, dayPhase, getTownEcoStatus } from '../../state/gameStore'
-import { env, player, touchInput, view, cinematic } from '../../state/sceneRegistry'
+import { env, player, touchInput, view, cinematic, conversation, focus } from '../../state/sceneRegistry'
 import { useView } from '../../state/viewMode'
-import { groundY } from '../../state/world'
+import { GUIDES, groundY } from '../../state/world'
 import { PRESETS, usePreset, useSettings } from '../../state/settings'
 import { RemotePlayers } from './RemotePlayers'
 import { Birds, ChimneySmoke, CloudShadows, EnvDriver, FootPuffs, Puddles, Rain, WindLeaves } from './Weather'
@@ -45,13 +45,20 @@ import { School, SportsGround } from './School'
 import { Store } from './Store'
 import { GreenHeart } from './GreenHeart'
 import { Ruins } from './Ruins'
+import { PuzzleRigs } from './rigs/PuzzleRigs'
+import { ArchaeologyCentre } from './ArchaeologyCentre'
+import { ValleyNature } from './ValleyNature'
+import { RelicBurst } from './RelicBurst'
+import { JournalPages } from './JournalPages'
 import { Gadgets } from './Gadgets'
 import { Heaps } from './Fun'
 import { Bursts, Fireflies, Floaters } from './Effects'
 import { sharedMaterials } from './primitives'
 import { Outskirts, Sky, skyUniforms } from './Horizon'
 
-const CAM_OFFSET = new THREE.Vector3(30, 30, 30)
+/** the overview camera looks from this direction, this far away */
+const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize()
+const CAM_DISTANCE = 52
 const UP = new THREE.Vector3(0, 1, 0)
 
 /**
@@ -62,8 +69,13 @@ const UP = new THREE.Vector3(0, 1, 0)
  * In the last two, W/S walk, A/D turn, and dragging the mouse (or a finger) looks around.
  */
 function FollowCamera() {
-  const cinAim = useRef(new THREE.Vector3())
-  const cinEye = useRef(new THREE.Vector3())
+  const want = useRef({ aim: new THREE.Vector3(), dir: new THREE.Vector3(1, 1, 1).normalize(), zoom: 1, distance: 6 })
+  const heading = useRef(new THREE.Vector3(1, 1, 1).normalize())
+  const side = useRef(new THREE.Vector3())
+  const lead = useRef(new THREE.Vector3())
+  const last = useRef(new THREE.Vector3(player.x, 0, player.z))
+  const settle = useRef(0)
+  const phoneT = useRef(0)
   const { camera, size, gl, set } = useThree()
   const target = useRef(new THREE.Vector3(player.x, 0, player.z))
   const iso = useRef<THREE.Camera>(camera)
@@ -175,65 +187,109 @@ function FollowCamera() {
     }
   }, [gl])
 
-  useFrame((_, dt) => {
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
     // Mobile dual-joystick camera look rotation
     if (touchInput.lookActive) {
       view.yaw -= touchInput.lookX * 3.4 * dt
       view.pitch = THREE.MathUtils.clamp(view.pitch + touchInput.lookY * 2.4 * dt, 0.05, 1.0)
     }
+    const calm = useSettings.getState().access.reducedMotion
+    const gy = groundY(player.x, player.z)
+    const isIso = view.mode === 'iso'
+    const fit = THREE.MathUtils.clamp(Math.min(size.width / 1440, size.height / 860), 0.55, 1.4)
+    const baseZoom = view.zoom * fit
 
-    // Close-up shot after a discovery: dolly in, drift round an arc, then hand the camera back
+    // the close-up clock runs here, once a frame
     if (cinematic.active) {
       cinematic.elapsed += dt
       if (cinematic.elapsed >= cinematic.duration) {
         cinematic.active = false
         cinematic.onFinish?.()
-      } else {
-        const p = cinematic.elapsed / cinematic.duration
-        const edge = Math.min(1, p / 0.28, (1 - p) / 0.2)
-        const push = edge * edge * (3 - 2 * edge) // 0 → 1 → 0
-        const calm = useSettings.getState().access.reducedMotion
-        const orbit = calm ? 0 : (p - 0.5) * 0.7
-        const follow = calm ? 1 : 1 - Math.exp(-dt * 4)
-        const aim = cinAim.current.set(cinematic.targetX, cinematic.targetY, cinematic.targetZ)
-
-        if (view.mode === 'iso' && (camera as THREE.OrthographicCamera).isOrthographicCamera) {
-          target.current.lerp(aim, follow)
-          camera.position.copy(CAM_OFFSET).applyAxisAngle(UP, orbit * push).add(target.current)
-          camera.lookAt(target.current)
-          const cam = camera as THREE.OrthographicCamera
-          const fit = THREE.MathUtils.clamp(Math.min(size.width / 1440, size.height / 860), 0.55, 1.4)
-          cam.zoom += (view.zoom * fit * (1 + 0.9 * push) - cam.zoom) * Math.min(1, dt * 6)
-          cam.updateProjectionMatrix()
-          return
-        }
-
-        if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
-          const eyeAt = cinEye.current.set(cinematic.eyeX - aim.x, cinematic.eyeY - aim.y, cinematic.eyeZ - aim.z)
-          eyeAt.applyAxisAngle(UP, orbit).multiplyScalar(1.5 - 0.35 * push).add(aim)
-          camera.position.lerp(eyeAt, follow)
-          look.current.lerp(aim, follow)
-          camera.lookAt(look.current)
-          return
-        }
       }
     }
+    if (conversation.mode !== 'none' && !conversation.story && performance.now() > conversation.until) conversation.mode = 'none'
 
-    const reduced = useSettings.getState().access.reducedMotion
-    const k = reduced ? 1 : 1 - Math.exp(-dt * 6)
-    const gy = groundY(player.x, player.z)
-    if (view.mode === 'iso') {
-      if (!(camera as THREE.OrthographicCamera).isOrthographicCamera) return
-      target.current.x += (player.x - target.current.x) * k
-      target.current.z += (player.z - target.current.z) * k
-      target.current.y += (0 - target.current.y) * k // settle back after a close-up
-      camera.position.copy(target.current).add(CAM_OFFSET)
-      camera.lookAt(target.current)
+    // ---- what should this shot look like? (aim point, direction to the camera, how close) ----
+    const shot = want.current
+    let kind: 'walk' | 'puzzle' | 'talk' | 'phone' | 'closeup' = 'walk'
+    if (cinematic.active) {
+      kind = 'closeup'
+      const q = cinematic.elapsed / cinematic.duration
+      const edge = Math.min(1, q / 0.3, (1 - q) / 0.2)
+      const push = edge * edge * (3 - 2 * edge) // 0 → 1 → 0
+      shot.aim.set(cinematic.targetX, cinematic.targetY, cinematic.targetZ)
+      shot.dir.copy(ISO_DIR).applyAxisAngle(UP, calm ? 0 : (q - 0.5) * 1.15)
+      shot.dir.y -= calm ? 0 : Math.sin(q * Math.PI) * 0.14 // dip low for the big moment
+      shot.zoom = 1 + 1.05 * push
+      shot.distance = 8.5 - 2.5 * push
+    } else if (focus.active) {
+      kind = 'puzzle'
+      // leave room for the clue panel: at the side on wide screens, underneath on narrow ones
+      const wide = size.width >= 760
+      const freeW = wide ? size.width - 370 : size.width
+      const freeH = wide ? size.height : size.height * 0.58
+      const pxPerUnit = Math.min(freeW / (focus.view * 1.08), freeH / (focus.view * 0.82))
+      shot.zoom = pxPerUnit / Math.max(1, baseZoom)
+      shot.aim.set(focus.x + (wide ? 185 / pxPerUnit : 0), focus.y, focus.z + (wide ? 0 : (size.height * 0.21) / pxPerUnit / 0.8))
+      shot.dir.set(0, 0.82, 0.58)
+      shot.distance = focus.view * 1.25
+    } else if (conversation.mode === 'talk') {
+      kind = 'talk'
+      const dx = conversation.x - player.x
+      const dz = conversation.z - player.z
+      const len = Math.hypot(dx, dz) || 1
+      // lean towards whoever is speaking
+      const lean = conversation.speaker === 'thorne' || conversation.speaker === 'narrator' ? 0.5 : conversation.story && GUIDES.some((g) => g.id === conversation.speaker) ? 0.68 : conversation.story ? 0.38 : 0.55
+      shot.aim.set(player.x + dx * lean, 1.25 + gy, player.z + dz * lean)
+      // look from the side of the pair, from whichever side is nearer the usual camera (so walls stay behind)
+      side.current.set(-dz / len, 0, dx / len)
+      if (side.current.dot(ISO_DIR) < 0) side.current.negate()
+      shot.dir.copy(ISO_DIR).lerp(side.current, 0.5).setY(0.38).normalize()
+      const speakerGuide = GUIDES.findIndex((g) => g.id === conversation.speaker)
+      if (speakerGuide >= 0 && !calm) shot.dir.applyAxisAngle(UP, speakerGuide ? 0.14 : -0.14)
+      shot.zoom = THREE.MathUtils.clamp(2.5 - (len - 2) * 0.2, 1.8, 2.5)
+      shot.distance = 4.6
+    } else if (conversation.mode === 'phone') {
+      kind = 'phone'
+      phoneT.current += dt
+      shot.aim.set(player.x, 1.35 + gy, player.z)
+      shot.dir.copy(ISO_DIR).setY(0.34).normalize().applyAxisAngle(UP, calm ? 0 : Math.sin(phoneT.current * 0.22) * 0.5)
+      shot.zoom = 2.15
+      shot.distance = 3.8
+    } else {
+      phoneT.current = 0
+      // look a little ahead of where you are going
+      const vx = (player.x - last.current.x) / Math.max(dt, 0.001)
+      const vz = (player.z - last.current.z) / Math.max(dt, 0.001)
+      const speed = Math.hypot(vx, vz)
+      const ahead = calm || speed > 30 ? 0 : 0.28
+      lead.current.x += (vx * ahead - lead.current.x) * Math.min(1, dt * 2.2)
+      lead.current.z += (vz * ahead - lead.current.z) * Math.min(1, dt * 2.2)
+      shot.aim.set(player.x + lead.current.x, 0, player.z + lead.current.z)
+      shot.dir.copy(ISO_DIR)
+      shot.zoom = 1
+      shot.distance = 0
+    }
+    last.current.set(player.x, 0, player.z)
+    // after a special shot, ease back instead of snapping to walking speed
+    if (kind !== 'walk') settle.current = 1.4
+    else settle.current = Math.max(0, settle.current - dt)
+    const rate = calm ? 14 : kind === 'walk' ? (settle.current > 0 ? 3.2 : 6) : kind === 'closeup' ? 3.8 : 3.4
+    const k = 1 - Math.exp(-dt * rate)
+
+    if (isIso) {
       const cam = camera as THREE.OrthographicCamera
-      const fit = THREE.MathUtils.clamp(Math.min(size.width / 1440, size.height / 860), 0.55, 1.4)
-      const z = view.zoom * fit
-      if (Math.abs(cam.zoom - z) > 0.01) {
-        cam.zoom += (z - cam.zoom) * Math.min(1, dt * 8)
+      if (!cam.isOrthographicCamera) return
+      target.current.lerp(shot.aim, k)
+      heading.current.lerp(shot.dir, k).normalize()
+      camera.position.copy(heading.current).multiplyScalar(CAM_DISTANCE).add(target.current)
+      camera.lookAt(target.current)
+      // zoom glides on a logarithmic scale, so zooming in and out feel equally smooth
+      const goal = baseZoom * shot.zoom
+      const next = cam.zoom * Math.pow(goal / cam.zoom, calm ? 1 : 1 - Math.exp(-dt * (kind === 'walk' && settle.current === 0 ? 9 : 3.2)))
+      if (Math.abs(cam.zoom - next) > 0.002) {
+        cam.zoom = next
         cam.updateProjectionMatrix()
       }
       return
@@ -241,25 +297,31 @@ function FollowCamera() {
     if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return
     // keep the overview camera centred on you so switching back is seamless
     target.current.set(player.x, 0, player.z)
+    if (kind !== 'walk') {
+      eye.current.copy(shot.dir).normalize().multiplyScalar(shot.distance).add(shot.aim)
+      camera.position.lerp(eye.current, k)
+      look.current.lerp(shot.aim, k)
+      camera.lookAt(look.current)
+      return
+    }
     const sy = Math.sin(view.yaw)
     const cy = Math.cos(view.yaw)
     const cp = Math.cos(view.pitch)
     const sp = Math.sin(view.pitch)
     // footstep bob: the view bounces and sways a little as you walk
     const bb = bob.current
-    const walking = player.moving && !player.vehicle && !reduced
+    const walking = player.moving && !player.vehicle && !calm
     bb.amp += ((walking ? (player.running ? 1 : 0.65) : 0) - bb.amp) * Math.min(1, dt * 8)
     if (walking) bb.phase += dt * (player.running ? 13 : 9)
     const bobY = Math.abs(Math.sin(bb.phase)) * 0.07 * bb.amp
     const ride = player.vehicle ? 0.34 : 0
-    {
-      const dist = THREE.MathUtils.clamp((3.7 * 62) / view.zoom, 2.2, 9)
-      look.current.set(player.x, 1.25 + gy + ride, player.z)
-      eye.current.set(player.x - sy * cp * dist, 1.25 + gy + ride + sp * dist + 0.3 + bobY * 0.35, player.z - cy * cp * dist)
-      const kk = reduced ? 1 : 1 - Math.exp(-dt * 14)
-      camera.position.lerp(eye.current, kk)
-      camera.lookAt(look.current)
-    }
+    const dist = THREE.MathUtils.clamp((3.7 * 62) / view.zoom, 2.2, 9)
+    eye.current.set(player.x - sy * cp * dist, 1.25 + gy + ride + sp * dist + 0.3 + bobY * 0.35, player.z - cy * cp * dist)
+    const aimY = 1.25 + gy + ride
+    const kk = calm ? 1 : 1 - Math.exp(-dt * (settle.current > 0 ? 4 : 14))
+    camera.position.lerp(eye.current, kk)
+    look.current.lerp(side.current.set(player.x, aimY, player.z), settle.current > 0 ? kk : 1)
+    camera.lookAt(look.current)
   })
   return null
 }
@@ -508,6 +570,11 @@ export function GameCanvas() {
       <EcoHub />
       <GreenHeart />
       <Ruins />
+      <ValleyNature />
+      <PuzzleRigs />
+      <ArchaeologyCentre />
+      <RelicBurst />
+      <JournalPages />
       <Trucks />
       <Farm />
       <Trees />

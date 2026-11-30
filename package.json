@@ -9,6 +9,7 @@
     "relay": "node server.js",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "check:story": "npx --yes vite-node scripts/check-puzzles.ts",
     "preview": "vite preview"
   },
   "dependencies": {

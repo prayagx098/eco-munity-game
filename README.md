@@ -82,10 +82,24 @@ On tablets an on-screen D-pad and action buttons appear, and you can pinch to zo
 
 ## 📜 Story: The Lost Chronicles of Thorne
 
-Seven chapters, each with eco jobs and a puzzle, following Professor Thorne's journal (**J**) to the Sunken
-Sanctuary. A golden light and a large dot on the map mark the next puzzle. The valley south of Whispering Woods
-opens when the bridge is lowered in chapter 6. Story text is in `src/state/story.ts`; clues and answers are in
-`src/state/puzzles.ts`.
+Sixteen levels in three acts, following Professor Thorne to the Sunken Sanctuary.
+
+- **Start:** answer Dr. Vance's call (**F**), then walk to the **Archaeology Centre** by the plaza and press **E**.
+- **Levels:** eco jobs, torn journal pages to find, and a 3D puzzle. The golden light shows where to go; **J** opens the journal.
+- **Puzzles:** tap the pieces in the world, or use the panel buttons (keys 1–9, **R** resets, **Enter** pulls a lock).
+  Hints unlock after wrong tries, many moves or a little while.
+- **Help:** Mr. Kabir gives advice at the Centre at any time.
+- **Multiplayer:** story progress, puzzles and calls belong to each player; the town and eco job scores are shared.
+
+| Edit | File |
+| --- | --- |
+| Level text, jobs and journal pages | `src/state/levels.ts` |
+| Riddles, hints and answers | `src/state/puzzleData.ts` |
+| Puzzle rules | `src/state/puzzles.ts` |
+| Puzzle positions | `src/state/storySites.ts` |
+| 3D puzzle machines | `src/components/3DCanvas/rigs/` |
+
+Run `npm run check:story` after changing a puzzle: it proves every puzzle can still be solved.
 
 ## Social features
 

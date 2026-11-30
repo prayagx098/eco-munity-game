@@ -2,7 +2,7 @@ import { memo, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useGame } from '../../state/gameStore'
 import { BIN_DEFS } from '../../state/gameData'
-import { SITES, storySite } from '../../state/storySites'
+import { storySite } from '../../state/storySites'
 import { npcPositions, player, remotePlayers, view } from '../../state/sceneRegistry'
 import {
   BARN,
@@ -30,6 +30,9 @@ import {
   TAPS,
   WORLD_HALF,
   WORLD_MAX_Z,
+  ARCHAEOLOGY,
+  VALLEY_TRAILS,
+  VALLEY_TREES,
   ZONES,
   type Rect,
 } from '../../state/world'
@@ -60,6 +63,15 @@ const MapStatic = memo(function MapStatic({ dot }: { dot: number }) {
         <rect x={3.5} y={84} width={W - 3.5} height={7} fill="#1e293b" />
         {/* Canyon Arch bridge */}
         <rect x={-3.5} y={82} width={7} height={14} fill="#a8a29e" />
+        {/* the valley trails and old forest */}
+        {VALLEY_TRAILS.map((line, i) => (
+          <polyline key={i} points={line.map((p) => p.join(',')).join(' ')} fill="none" stroke="#e7e5e4" strokeWidth={1.6} strokeLinecap="round" />
+        ))}
+        {VALLEY_TREES.map((t, i) => (
+          <circle key={i} cx={t.x} cy={t.z} r={t.kind === 0 ? 1.6 : 1} fill="#2f6b2a" />
+        ))}
+        {/* the Archaeology Centre */}
+        {R(ARCHAEOLOGY, '#b45309')}
         {/* Hall of Gears */}
         <rect x={-29} y={103} width={14} height={12} fill="#64748b" rx={1} />
         {/* the sea cave */}
@@ -152,8 +164,8 @@ function MapSvg({ big }: { big?: boolean }) {
             </g>
           ) : null,
         )}
-        {/* the story's next puzzle */}
-        {storySite.key && <circle cx={SITES[storySite.key].x} cy={SITES[storySite.key].z} r={1.8 * dot} fill="#facc15" stroke="#7c2d12" strokeWidth={0.6} className="animate-pulse" />}
+        {/* where the story is waiting */}
+        {storySite.beacon && <circle cx={storySite.beacon.x} cy={storySite.beacon.z} r={1.8 * dot} fill="#facc15" stroke="#7c2d12" strokeWidth={0.6} className="animate-pulse" />}
         {/* you */}
         <g transform={`translate(${player.x} ${player.z}) rotate(${(-player.heading * 180) / Math.PI})`}>
           <path d={`M0 ${2.2 * dot} L${-1.5 * dot} ${-1.4 * dot} L0 ${-0.6 * dot} L${1.5 * dot} ${-1.4 * dot} Z`} fill="#facc15" stroke="#1e1b4b" strokeWidth={0.4} />
@@ -228,7 +240,7 @@ const LEGEND = [
   ['#22d3ee', 'Leaking tap'],
   ['#facc15', 'Wasted lights (yellow house)'],
   ['#fbbf24', 'Eco-coin'],
-  ['#facc15', 'Story puzzle (large dot)'],
+  ['#facc15', 'Where the story waits (large dot)'],
 ]
 
 export function BigMap() {

@@ -419,3 +419,11 @@ function startMusic() {
   }
   tick()
 }
+
+/** one note of the Singing Stones or the grove bells (a gentle five-note scale, so any order sounds sweet) */
+export function playNote(i: number, bell = false) {
+  if (!ctx || ctx.state !== 'running') return
+  const freq = NOTE([60, 62, 64, 67, 69, 72, 74][((i % 7) + 7) % 7] + (bell ? 12 : 0))
+  mallet(freq, 0, 0.2, bell ? 1.1 : 0.7)
+  if (bell) tone(freq * 2.76, 0.6, { gain: 0.03, attack: 0.005 })
+}

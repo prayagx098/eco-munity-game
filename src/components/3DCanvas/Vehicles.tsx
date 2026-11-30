@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Group } from 'three'
 import { bodies, carNet, carState, npcPositions, player, remotePlayers } from '../../state/sceneRegistry'
 import { bridge } from '../../state/netBridge'
-import { STANDS, VEHICLES, LANE_OFF, ROAD_W, ROAD_X, WORLD_HALF, JUNCTIONS, groundY, lightState, type VehicleEntity, type VehicleKind } from '../../state/world'
+import { STANDS, VEHICLES, LANE_OFF, ROAD_W, ROAD_X, WORLD_HALF, JUNCTIONS, groundY, lightState, rideY, surfaceY, type VehicleEntity, type VehicleKind } from '../../state/world'
 import { Label, Marker, Near } from './primitives'
 import { useGame, isNight } from '../../state/gameStore'
 
@@ -522,7 +522,7 @@ function VehicleItem({ v }: { v: VehicleEntity }) {
     if (ref.current) ref.current.position.y = near ? 0.05 + Math.sin(clock.elapsedTime * 3) * 0.03 : 0
   })
   return (
-    <group position={[v.x, groundY(v.x, v.z), v.z]} rotation={[0, v.rot, 0]}>
+    <group position={[v.x, rideY(v.x, v.z, v.rot), v.z]} rotation={[0, v.rot, 0]}>
       <group ref={ref}>
         <VehicleMesh kind={v.kind} />
       </group>
@@ -541,7 +541,7 @@ export function Stands() {
   return (
     <>
       {STANDS.map((st) => (
-        <group key={st.id} position={[st.x, 0, st.z]} rotation={[0, st.rot, 0]}>
+        <group key={st.id} position={[st.x, surfaceY(st.x, st.z) - 0.04, st.z]} rotation={[0, st.rot, 0]}>
           {/* High-tech Induction Charging Pad */}
           <mesh position={[0, 0.02, 0]}>
             <boxGeometry args={[1.6, 0.04, 2.6]} />

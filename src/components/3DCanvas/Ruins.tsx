@@ -2,9 +2,10 @@ import { useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Block, Sign3D } from './primitives'
-import { useStory } from '../../state/story'
+import { GATE_LEVEL, useStory } from '../../state/story'
 import { SITES, storySite, type PuzzleKey } from '../../state/storySites'
 import { groundY } from '../../state/world'
+import { focus } from '../../state/sceneRegistry'
 
 /**
  * The story's places: the puzzle props around town, and south of Whispering Woods the Canyon Pass, the arch
@@ -40,8 +41,8 @@ function Beacon() {
   useFrame(({ clock }) => {
     const g = ref.current
     if (!g) return
-    const site = storySite.key ? SITES[storySite.key] : null
-    g.visible = !!site
+    const site = storySite.beacon
+    g.visible = !!site && !focus.active
     if (!site) return
     g.position.set(site.x, groundY(site.x, site.z), site.z)
     g.children[1].position.y = 4.2 + Math.sin(clock.elapsedTime * 2.5) * 0.25
@@ -66,33 +67,40 @@ function Beacon() {
 /* ------------------------------------------------------------------ */
 
 function SecretDesk() {
-  const solved = useSolved('deskInspected')
+  const solved = useSolved('desk')
   const hatch = useRef<THREE.Group>(null)
   const desk = useRef<THREE.Group>(null)
-  useGlide(solved, 0.55, (k) => {
+  useGlide(solved, 0.55, (k, time) => {
     if (hatch.current) hatch.current.rotation.x = -k * 1.9
-    if (desk.current) desk.current.position.y = -0.5 + k * 0.62
+    // the journal lifts out of its drawer
+    if (desk.current) {
+      desk.current.visible = k > 0.02
+      desk.current.position.y = k * (1.5 + Math.sin(time * 2) * 0.06)
+      desk.current.rotation.y = time * 0.9
+    }
   })
   return (
-    <group position={at('deskInspected')}>
+    <group position={at('desk')}>
       {/* the old floorboards */}
-      {[-1.05, -0.63, -0.21, 0.21, 0.63, 1.05].map((x, i) => (
+      {[-1.68, -1.26, -0.84, -0.42, 0, 0.42, 0.84, 1.26, 1.68].map((x, i) => (
         <Block key={x} position={[x, 0.03, 0]} size={[0.39, 0.06, 2]} color={i % 2 ? '#7c4a21' : '#8b5a2b'} cast={false} />
       ))}
       <mesh position={[0, 0.065, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.5, 1]} />
         <meshBasicMaterial color="#0c0a09" />
       </mesh>
-      {/* the desk rises out of the hole */}
-      <group ref={desk} position={[0, -0.5, 0]}>
-        <Block position={[0, 0.3, 0]} size={[1.2, 0.5, 0.7]} color="#451a03" />
-        <mesh position={[-0.15, 0.6, 0]} rotation={[0, 0.25, 0]}>
-          <boxGeometry args={[0.45, 0.1, 0.34]} />
-          <Glow color="#d97706" on={solved} />
-        </mesh>
-        <mesh position={[0.4, 0.68, 0.1]}>
+      {/* the desk that carries the cipher drums */}
+      <Block position={[0, 0.34, 0]} size={[3.5, 0.5, 0.8]} color="#451a03" />
+      {[-1.6, 1.6].map((x) => (
+        <mesh key={x} position={[x, 0.76, 0.2]}>
           <cylinderGeometry args={[0.08, 0.08, 0.22, 8]} />
           <meshStandardMaterial color="#f59e0b" emissive="#d97706" emissiveIntensity={0.8} />
+        </mesh>
+      ))}
+      <group ref={desk} visible={false} position={[0, 0, 0]}>
+        <mesh position={[0, 1.25, 0]}>
+          <boxGeometry args={[0.55, 0.12, 0.42]} />
+          <Glow color="#d97706" on={solved} />
         </mesh>
       </group>
       {/* hinged hatch */}
@@ -100,7 +108,7 @@ function SecretDesk() {
         <Block position={[0, 0.03, 0.52]} size={[1.55, 0.06, 1.04]} color="#92602f" />
         <Block position={[0, 0.07, 0.9]} size={[0.3, 0.05, 0.08]} color="#b45309" />
       </group>
-      <Sign3D text="📓 Old Library Floorboards" position={[0, 1.5, -0.9]} width={2} height={0.35} bg="#292524" border="#f59e0b" />
+      <Sign3D text="📓 Old Library Floorboards" position={[0, 2.35, -0.9]} width={2.2} height={0.36} bg="#292524" border="#f59e0b" />
     </group>
   )
 }
@@ -112,7 +120,7 @@ function SecretDesk() {
 const ROOT_ANGLES = [0.3, 1.5, 2.6, 3.7, 4.9, 5.8]
 
 function Sentinel() {
-  const solved = useSolved('sentinelOpened')
+  const solved = useSolved('sentinel')
   const roots = useRef<(THREE.Group | null)[]>([])
   const lid = useRef<THREE.Group>(null)
   const prize = useRef<THREE.Mesh>(null)
@@ -126,7 +134,7 @@ function Sentinel() {
     }
   })
   return (
-    <group position={at('sentinelOpened')}>
+    <group position={at('sentinel')}>
       {/* the hollow stone: three walls, open towards the camera */}
       <Block position={[-0.85, 0.8, 0]} size={[0.35, 1.6, 1.7]} color="#57534e" tex="paving" texScale={1.2} />
       <Block position={[0, 0.8, -0.85]} size={[1.9, 1.6, 0.35]} color="#57534e" tex="paving" texScale={1.2} />
@@ -166,7 +174,7 @@ function Sentinel() {
 /* ------------------------------------------------------------------ */
 
 function Sluice() {
-  const solved = useSolved('sluiceOpened')
+  const solved = useSolved('sluice')
   const lever = useRef<THREE.Group>(null)
   const gate = useRef<THREE.Group>(null)
   const water = useRef<THREE.Mesh>(null)
@@ -186,7 +194,7 @@ function Sluice() {
     })
   })
   return (
-    <group position={at('sluiceOpened')}>
+    <group position={[24.5, 0, -26]}>
       {/* weir wall and the sliding gate */}
       <Block position={[0, 0.5, -0.75]} size={[1.1, 1, 0.35]} color="#64748b" tex="paving" texScale={1.5} />
       <Block position={[0, 0.5, 0.75]} size={[1.1, 1, 0.35]} color="#64748b" tex="paving" texScale={1.5} />
@@ -238,23 +246,15 @@ const CAVE_ROCKS: [V3, number][] = [
 const GLYPHS: V3[] = [[-1.1, 1.7, 0], [-0.4, 2.15, 0.8], [0.35, 1.75, 0.4], [1.05, 2.1, 1.2], [-0.75, 1.1, 1.6], [0.75, 1.05, 2.1]]
 
 function SeaCave() {
-  const solved = useSolved('beachMirrorAligned')
-  const beam = useRef<THREE.Mesh>(null)
+  const solved = useSolved('mirror')
   const glyphs = useRef<THREE.Group>(null)
-  const dish = useRef<THREE.Group>(null)
   useGlide(solved, 0.5, (k, t) => {
-    if (dish.current) dish.current.rotation.y = 0.9 * (1 - k)
-    if (beam.current) {
-      beam.current.visible = k > 0.6
-      ;(beam.current.material as THREE.MeshBasicMaterial).opacity = 0.4 + Math.sin(t * 3) * 0.08
-    }
     glyphs.current?.children.forEach((c, i) => {
       const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial
       m.emissiveIntensity = k * (1.1 + Math.sin(t * 2.5 + i) * 0.35)
     })
   })
-  const mirrorX = SITES.beachMirrorAligned.x
-  const z = SITES.beachMirrorAligned.z
+  const z = SITES.mirror.z
   return (
     <group>
       {CAVE_ROCKS.map(([p, r], i) => (
@@ -276,21 +276,6 @@ function SeaCave() {
           </mesh>
         ))}
       </group>
-      {/* the bronze reflector */}
-      <group position={[mirrorX, 0, z]}>
-        <Block position={[0, 0.5, 0]} size={[0.4, 1, 0.4]} color="#78716c" />
-        <group ref={dish} position={[0, 1.3, 0]}>
-          <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.55, 0.55, 0.1, 20]} />
-            <meshStandardMaterial color="#b45309" metalness={0.9} roughness={0.15} emissive="#d97706" emissiveIntensity={solved ? 0.7 : 0.05} />
-          </mesh>
-        </group>
-      </group>
-      {/* sunlight from the reflector into the cave */}
-      <mesh ref={beam} position={[(mirrorX + 48.1) / 2, 1.4, z]} rotation={[0, 0, Math.PI / 2]} visible={false}>
-        <cylinderGeometry args={[0.75, 0.16, mirrorX - 48.1, 12, 1, true]} />
-        <meshBasicMaterial color="#fde68a" transparent opacity={0.4} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
-      </mesh>
       <Sign3D text="🪨 The Sea Cave" position={[48.15, 3.45, z]} rotation={[0, Math.PI / 2, 0]} width={1.9} height={0.4} bg="#7c2d12" border="#fdba74" />
     </group>
   )
@@ -364,7 +349,7 @@ function Mist() {
 
 /** The arch bridge waits raised on its far hinge, and lowers once the Monolith is solved */
 function ArchBridge() {
-  const down = useStory((s) => s.puzzles.canyonGateUnlocked || s.completed.includes('ch6_canyon'))
+  const down = useStory((s) => s.puzzles.gate || s.completed.includes(GATE_LEVEL))
   const deck = useRef<THREE.Group>(null)
   const flames = useRef<(THREE.Mesh | null)[]>([])
   useGlide(down, 0.24, (k, t) => {
@@ -412,9 +397,9 @@ function ArchBridge() {
 }
 
 function Monolith() {
-  const solved = useSolved('canyonGateUnlocked')
+  const solved = useSolved('gate')
   const tablet = useRef<THREE.Group>(null)
-  const waiting = useStory((s) => s.completed.includes('ch5_mirror'))
+  const waiting = useStory((s) => s.completed.includes('a05_seacave'))
   useGlide(solved, 0.8, (k, t) => {
     // the tablet floats in front of the stone, then slides into its slot
     if (!tablet.current) return
@@ -423,7 +408,7 @@ function Monolith() {
     tablet.current.position.y = 2.1 + (1 - k) * Math.sin(t * 2) * 0.1
   })
   return (
-    <group position={at('canyonGateUnlocked')}>
+    <group position={[0, 0, 81.5]}>
       <Block position={[0, 2, 0]} size={[1.2, 4, 1.2]} color="#57534e" tex="paving" texScale={1.5} />
       <Block position={[0, 4.15, 0]} size={[1.5, 0.35, 1.5]} color="#44403c" />
       {/* the slot faces the town, and the glyphs on the other faces light when solved */}
@@ -526,9 +511,8 @@ const GEARS: [number, number, number, number][] = [
 ]
 
 function HallOfGears() {
-  const solved = useSolved('gearsSolved')
+  const solved = useSolved('gears')
   const gears = useRef<(THREE.Group | null)[]>([])
-  const plates = useRef<(THREE.Group | null)[]>([])
   const keystone = useRef<THREE.Mesh>(null)
   const turn = useRef(0)
   useGlide(solved, 0.4, (k, t, dt) => {
@@ -537,10 +521,8 @@ function HallOfGears() {
       // meshing gears turn opposite ways, smaller ones faster
       if (g) g.rotation.z = (i % 2 ? -1 : 1) * turn.current * (GEARS[0][3] / GEARS[i][3]) + (i === 1 ? 0.22 : 0)
     })
-    // unsolved: one plate sits low, one high; solved: both settle level
-    plates.current.forEach((p, i) => p && (p.position.y = 0.42 + (i ? 0.12 : -0.07) * (1 - k)))
     if (keystone.current) {
-      keystone.current.position.y = 0.85 + k * 1.15 + Math.sin(t * 2) * 0.06 * k
+      keystone.current.position.y = 0.85 + k * 4.2 + Math.sin(t * 2) * 0.06 * k
       keystone.current.rotation.y = t * 0.7 * k
     }
   })
@@ -553,29 +535,13 @@ function HallOfGears() {
       {/* open to the sky so the overhead camera can see in: one beam across the far columns */}
       <Block position={[0, 5.25, -4.5]} size={[12.4, 0.35, 0.9]} color="#57534e" />
       {GEARS.map(([x, y, r, teeth], i) => (
-        <group key={i} position={[x, y, -4.4]}>
+        <group key={i} position={[x, y + 0.4, -5.3]}>
           <group ref={(g) => void (gears.current[i] = g)}>
             <Gear radius={r} teeth={teeth} color={solved ? '#a8a29e' : '#6b7280'} />
           </group>
         </group>
       ))}
-      {/* the twin pressure plates */}
-      {[-2.6, 2.6].map((x, i) => (
-        <group key={x}>
-          <mesh position={[x, 0.32, 1.2]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[1.15, 1.35, 32]} />
-            <meshBasicMaterial color={solved ? '#c4b5fd' : '#44403c'} />
-          </mesh>
-          <group ref={(g) => void (plates.current[i] = g)} position={[x, 0.42, 1.2]}>
-            <mesh castShadow>
-              <cylinderGeometry args={[1.1, 1.1, 0.16, 28]} />
-              <meshStandardMaterial color={solved ? '#8b5cf6' : '#a16207'} emissive={solved ? '#6d28d9' : '#000000'} emissiveIntensity={0.55} />
-            </mesh>
-          </group>
-        </group>
-      ))}
-      <Block position={[0, 0.5, -1.2]} size={[1, 0.45, 1]} color="#475569" />
-      <mesh ref={keystone} position={[0, 0.85, -1.2]}>
+      <mesh ref={keystone} position={[0, 0.85, -2.6]}>
         <octahedronGeometry args={[0.38, 0]} />
         <meshStandardMaterial color="#a855f7" emissive="#7c3aed" emissiveIntensity={solved ? 1.1 : 0.15} metalness={0.4} roughness={0.15} />
       </mesh>
@@ -691,7 +657,8 @@ function ValleyBloom({ on }: { on: boolean }) {
   return (
     <group>
       <instancedMesh ref={flowers} args={[undefined, undefined, spots.length]} visible={false} frustumCulled={false}>
-        <dodecahedronGeometry args={[0.22, 0]} />
+        {/* a flat five-petal head */}
+        <cylinderGeometry args={[0.24, 0.07, 0.12, 5]} />
         <meshStandardMaterial roughness={0.7} flatShading />
       </instancedMesh>
       <group ref={lights} visible={false}>
@@ -707,7 +674,7 @@ function ValleyBloom({ on }: { on: boolean }) {
 }
 
 function Sanctuary() {
-  const awake = useSolved('solariumCoreActivated')
+  const awake = useSolved('solarium')
   const rings = useRef<(THREE.Mesh | null)[]>([])
   const core = useRef<THREE.Mesh>(null)
   const key = useRef<THREE.Mesh>(null)
@@ -768,7 +735,7 @@ function Sanctuary() {
 }
 
 export function Ruins() {
-  const awake = useSolved('solariumCoreActivated')
+  const awake = useSolved('solarium')
   return (
     <group>
       <Beacon />

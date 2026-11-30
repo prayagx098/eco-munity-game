@@ -2,27 +2,22 @@ import { makeRoomForTrees } from './forest'
 import { create } from 'zustand'
 import { useGame, type Stats } from './gameStore'
 import { api, guestPid, useAuth } from './auth'
-import { GATE_BARRIER, GATE_BARRIER_Z, POND, SAPLING_SPOTS, TAPS, setDynamicObstacle } from './world'
-import { cinematic, player, triggerCinematic } from './sceneRegistry'
-import { SITES, storySite, type PuzzleKey } from './storySites'
-import { PUZZLES } from './puzzles'
+import { ARCHAEOLOGY, GATE_BARRIER, GATE_BARRIER_Z, GUIDES, HEAPS, HOUSES, POND, SAPLING_SPOTS, TAPS, setDynamicObstacle, type GuideId } from './world'
+import { cinematic, conversation, focus, player, triggerCinematic } from './sceneRegistry'
+import { PUZZLE_KEYS, SITES, storySite, type PuzzleKey } from './storySites'
+import { PUZZLES, isSolved, move, needsCheck, startState } from './puzzles'
+import { CHAPTERS, EPILOGUE, PROLOGUE, type Chapter, type Line, type Obj, type Page } from './levels'
 import { useSettings } from './settings'
+import { guideGate } from './guideGate'
 import { sfx } from '../audio/audio'
 
-/**
- * THE LOST CHRONICLES OF THORNE: SECRETS OF THE SUNKEN SANCTUARY
- *
- * Decades ago the environmental explorer Professor Arthur Thorne disappeared into the mountain ranges while
- * seeking the Sunken Sanctuary of the Ancients, a lost civilization that lived in geothermal, solar and water
- * harmony with zero emissions. The player follows his field journal through seven chapters.
- *
- * Every chapter has eco jobs and a puzzle that has to be worked out (see puzzles.ts).
- */
+export { ACTS, CHAPTERS, PROLOGUE } from './levels'
+export type { Chapter, Line, Obj, Page } from './levels'
 
-export interface Line {
-  who: string
-  text: string
-}
+/**
+ * Runs the story: which level you are on, what is left to do, the open puzzle and saving.
+ * The words of the sixteen levels are in levels.ts and the puzzle rules in puzzles.ts.
+ */
 
 export interface Speaker {
   name: string
@@ -34,239 +29,84 @@ export const SPEAKERS: Record<string, Speaker> = {
   narrator: { name: 'Field Chronicle', emoji: '📜', color: '#d97706' },
   thorne: { name: "Prof. Arthur Thorne's journal", emoji: '🧭', color: '#f59e0b' },
   vance: { name: 'Dr. Evelyn Vance', emoji: '🔍', color: '#38bdf8' },
+  kabir: { name: 'Mr. Kabir, keeper of the archive', emoji: '👴🏽', color: '#fbbf24' },
   joy: { name: 'Farmer Joy', emoji: '👨‍🌾', color: '#4ade80' },
   ada: { name: 'Ms. Ada', emoji: '👩‍🔬', color: '#22d3ee' },
   sam: { name: 'Ranger Sam', emoji: '🧢', color: '#a3e635' },
   lee: { name: 'Lifeguard Lee', emoji: '🛟', color: '#f87171' },
 }
 
-export type Obj =
-  | { id: string; kind: 'stat'; stat: keyof Stats; n: number; text: string; where?: string }
-  | { id: string; kind: 'zone'; zone: string; text: string; where?: string }
-  | { id: string; kind: 'delivered'; n: number; text: string; where?: string }
-  | { id: string; kind: 'puzzle'; puzzle: PuzzleKey; text: string; where?: string }
-
-export interface Relic {
-  name: string
-  emoji: string
-  color: string
-}
-
-export interface Chapter {
-  id: string
-  title: string
-  emoji: string
-  relic: Relic
-  intro: Line[]
-  objectives: Obj[]
-  outro: Line[]
-  fact: string
-  reward: number
-}
-
 export type PuzzleState = Record<PuzzleKey, boolean>
 
-export const initialPuzzleState: PuzzleState = {
-  deskInspected: false,
-  meridianSolved: false,
-  sentinelOpened: false,
-  sluiceOpened: false,
-  beachMirrorAligned: false,
-  canyonGateUnlocked: false,
-  gearsSolved: false,
-  solariumCoreActivated: false,
-}
+export const initialPuzzleState = Object.fromEntries(PUZZLE_KEYS.map((k) => [k, false])) as PuzzleState
 
-export const PROLOGUE: Line[] = [
-  { who: 'narrator', text: "Decades ago, the environmental explorer Professor Arthur Thorne walked into the mountain ranges to find the Sunken Sanctuary of the Ancients. He never came back." },
-  { who: 'vance', text: "{name}? I'm Dr. Evelyn Vance. I have searched for Thorne for years, and at last I have a lead. It starts right here, at CYBERSQUARE." },
-  { who: 'vance', text: "The Ancients ran a whole civilization on the heat of the earth, the light of the sun and the flow of water, with no smoke at all. Thorne believed we could learn how." },
-  { who: 'vance', text: "His trail is full of riddles and old machines. I need sharp eyes, a clear head and someone who will look after the places we search. Are you in?" },
-]
-
-export const CHAPTERS: Chapter[] = [
-  {
-    id: 'ch1_journal',
-    title: "The Scholar's Secret",
-    emoji: '📓',
-    relic: { name: "Thorne's Field Journal", emoji: '📓', color: '#d97706' },
-    intro: [
-      { who: 'vance', text: "Thorne's last postcard says: \"Where young scholars read, look beneath your feet.\" He meant the old library floorboards at CYBERSQUARE." },
-      { who: 'vance', text: "There is a hatch by the porch, buried in soot and rubbish. Clear it by sorting 5 pieces of litter, and let's see what is underneath." },
-    ],
-    objectives: [
-      { id: "sort", kind: "stat", stat: "sorted", n: 5, text: "Clear the soot and litter: sort 5 pieces", where: "Town Plaza and paths" },
-      { id: "desk", kind: "puzzle", puzzle: "deskInspected", text: "Open Thorne's secret study desk", where: "Floorboard hatch by the CYBERSQUARE porch" },
-    ],
-    outro: [
-      { who: 'narrator', text: "The desk clicks open. Inside lies a leather journal, and on its first page, a diagram of the sun above the Town Plaza." },
-      { who: 'thorne', text: "The Ancients did not fight nature. They read it. Begin where four guardians watch the sun." },
-      { who: 'vance', text: "His Field Journal! {name}, thirty years of work, and you opened it." },
-    ],
-    fact: "The Sun is a star. Its light powers the water cycle, feeds every plant and can make electricity with solar panels.",
-    reward: 50,
-  },
-  {
-    id: 'ch2_meridian',
-    title: "The Sun-Dagger Meridian",
-    emoji: '☀️',
-    relic: { name: "The Meridian Sun-Disc", emoji: '☀️', color: '#eab308' },
-    intro: [
-      { who: 'thorne', text: "Eagle, Turtle, Fox and Owl guard the plaza. Line their dials up with the noon sun, and the meridian will give up its disc." },
-      { who: 'vance', text: "Their gear tracks run under the plaza and they are bone dry. The old pipes come from the garden, so watering the crops will loosen them." },
-    ],
-    objectives: [
-      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Water 2 garden crops to loosen the gear tracks", where: "Community Garden" },
-      { id: "pillars", kind: "puzzle", puzzle: "meridianSolved", text: "Rotate the four stone guardians to match the sun", where: "Town Plaza" },
-    ],
-    outro: [
-      { who: 'narrator', text: "A blade of sunlight falls across the pedestal, and the Meridian Sun-Disc rises out of the stone." },
-      { who: 'thorne', text: "The disc points north-east. There the Sentinel keeps the Astrolabe, deep among the pines." },
-      { who: 'vance', text: "A sun-dagger! The Ancients told the seasons with nothing but light and shadow." },
-    ],
-    fact: "At noon the sun is highest and shadows are shortest. In the northern part of the world those shadows point north.",
-    reward: 60,
-  },
-  {
-    id: 'ch3_sentinel',
-    title: "The Sentinel of the Pines",
-    emoji: '🌲',
-    relic: { name: "The Jade Astrolabe", emoji: '🧭', color: '#10b981' },
-    intro: [
-      { who: 'thorne', text: "Follow the roots north-east. The hollow Sentinel holds a stone chest, and it will not let go while the ground around it is starving." },
-      { who: 'sam', text: "He is right about the ground, {name}. These roots are squeezing that chest because the soil is washing away. Plant two saplings and give it something to hold." },
-    ],
-    objectives: [
-      { id: "trees", kind: "stat", stat: "trees", n: 2, text: "Plant 2 saplings to ease the root pressure", where: "Pine Forest" },
-      { id: "sentinel", kind: "puzzle", puzzle: "sentinelOpened", text: "Open the Sentinel Stone Chest", where: "Pine Forest, north-east" },
-    ],
-    outro: [
-      { who: 'narrator', text: "The roots loosen their grip and slide back. In the hollow chest rests a ring of green stone and brass: the Jade Astrolabe." },
-      { who: 'thorne', text: "The Astrolabe reads water the way sailors read stars. It says the old aqueduct still sleeps beneath the Duck Pond." },
-      { who: 'sam', text: "Would you look at that. The forest handed it over." },
-    ],
-    fact: "Tree roots hold soil in place and help rain soak into the ground, instead of rushing away over the surface.",
-    reward: 70,
-  },
-  {
-    id: 'ch4_sluice',
-    title: "The Submerged Sluice",
-    emoji: '🗝️',
-    relic: { name: "The Sunken Aqueduct Key", emoji: '🗝️', color: '#06b6d4' },
-    intro: [
-      { who: 'thorne', text: "The Ancients moved water with nothing but gravity. Their sluice at the pond weir still works, if the water can reach it." },
-      { who: 'ada', text: "It can't. Sunken rubbish has jammed the weir, and a leaking tap is stealing the pressure. Fix both, then try the bronze lever." },
-    ],
-    objectives: [
-      { id: "pond", kind: "stat", stat: "pondCleaned", n: 2, text: "Clear 2 pieces of sunken rubbish from the pond", where: "Duck Pond Park" },
-      { id: "tap", kind: "stat", stat: "tapsFixed", n: 1, text: "Fix 1 leaking tap", where: "Around town" },
-      { id: "sluice", kind: "puzzle", puzzle: "sluiceOpened", text: "Free the bronze sluice lever and pull it", where: "Duck Pond weir" },
-    ],
-    outro: [
-      { who: 'narrator', text: "The lever swings. Clear water pours through the stone aqueduct for the first time in decades, and washes a bronze key out of its hiding place." },
-      { who: 'thorne', text: "If water runs again, take the Key to the eastern sea. My map to the valley is not written in ink." },
-      { who: 'ada', text: "No pump, no engine, no fuel. Just a slope and a very clever design." },
-    ],
-    fact: "Gravity-fed aqueducts carried fresh water to ancient cities without pumps or fuel.",
-    reward: 80,
-  },
-  {
-    id: 'ch5_mirror',
-    title: "The Sea-Cave Catacombs",
-    emoji: '🪨',
-    relic: { name: "The Canyon Glyph Tablet", emoji: '🪨', color: '#f97316' },
-    intro: [
-      { who: 'thorne', text: "In the sea cave at Sunset Beach my glyphs sleep in the dark. Wake them with sunlight, never with fire." },
-      { who: 'lee', text: "A cave on my beach with a big bronze reflector out front? I thought it was junk! Ride over on a cycle or scooter, no engine smoke by the sea." },
-    ],
-    objectives: [
-      { id: "ride", kind: "stat", stat: "rode", n: 1, text: "Ride a Solar Cycle or Scooter", where: "Any purple vehicle stand" },
-      { id: "beach", kind: "zone", zone: "beach", text: "Travel to Sunset Beach", where: "East side of town" },
-      { id: "mirror", kind: "puzzle", puzzle: "beachMirrorAligned", text: "Align the bronze reflector with the sea cave", where: "Sea cave, south end of Sunset Beach" },
-    ],
-    outro: [
-      { who: 'narrator', text: "Sunlight pours into the sea cave. Glyphs blaze to life along the wall, and a carved tablet slides out of the rock." },
-      { who: 'thorne', text: "The Tablet opens the Monolith at the Canyon Pass, south beyond Whispering Woods. I crossed there once. I did not hurry back." },
-      { who: 'vance', text: "\"I did not hurry back\"... {name}, he found it. He really found it!" },
-    ],
-    fact: "Mirrors and light tubes can carry daylight into dark rooms, so lamps can stay switched off during the day.",
-    reward: 90,
-  },
-  {
-    id: 'ch6_canyon',
-    title: "Crossing into The Ancient Valley",
-    emoji: '⛰️',
-    relic: { name: "The Core Keystone", emoji: '💎', color: '#8b5cf6' },
-    intro: [
-      { who: 'vance', text: "This is it: the Great Canyon Pass. No one has crossed since Thorne. I'll stay with you on the radio." },
-      { who: 'thorne', text: "The Monolith lowers the bridge for those who understand which powers last. Beyond it, the Hall of Gears guards the Keystone." },
-    ],
-    objectives: [
-      { id: "canyon", kind: "zone", zone: "canyon", text: "Journey south to the Great Canyon Pass", where: "Past Whispering Woods" },
-      { id: "gate", kind: "puzzle", puzzle: "canyonGateUnlocked", text: "Set the Glyph Tablet in the Monolith to lower the bridge", where: "Canyon Gate Monolith" },
-      { id: "gears", kind: "puzzle", puzzle: "gearsSolved", text: "Balance the twin pressure plates", where: "Hall of Gears, in the Ancient Valley" },
-    ],
-    outro: [
-      { who: 'narrator', text: "Both plates settle level. The great stone gears turn, and the Core Keystone rises into the light." },
-      { who: 'thorne', text: "I carried the Keystone as far as the Solarium once. The core would not wake for one tired man. I put it back for whoever came next." },
-      { who: 'vance', text: "For whoever came next... that's you, {name}. The Sanctuary is straight ahead." },
-    ],
-    fact: "Gears pass turning force from one wheel to another. For centuries, falling water turned gears to grind grain and run workshops.",
-    reward: 120,
-  },
-  {
-    id: 'ch7_solarium',
-    title: "Awakening the Sunken Sanctuary",
-    emoji: '✨',
-    relic: { name: "The Solarium Core", emoji: '✨', color: '#ec4899' },
-    intro: [
-      { who: 'thorne', text: "Heat from below, light from above, water between. Place the Keystone and show that you understand all three." },
-      { who: 'vance', text: "The grand courtyard, right at the heart of the ruins. Step in, {name}." },
-    ],
-    objectives: [
-      { id: "sanctuary", kind: "zone", zone: "sanctuary", text: "Enter the Sunken Sanctuary courtyard", where: "Heart of the Ancient Valley" },
-      { id: "core", kind: "puzzle", puzzle: "solariumCoreActivated", text: "Place the Keystone on the Solarium Core Pedestal", where: "Centre of the courtyard" },
-    ],
-    outro: [
-      { who: 'narrator', text: "The Keystone locks home. Brass and jade rings spin, geothermal geysers leap from the stone, and clean light rolls across the whole valley." },
-      { who: 'narrator', text: "Behind a loose stone in the pedestal waits one last page, written in an unsteady hand." },
-      { who: 'thorne', text: "If the rings are turning, then someone did what I could not do alone. I did not die in these mountains. I stayed for years and mended what I could, then walked on to the next dry valley." },
-      { who: 'thorne', text: "Do not guard this place like treasure. Open it. Teach it. A sanctuary that only one person knows is already lost." },
-      { who: 'vance', text: "He was never lost. He was working. And now the whole town is going to hear how this was done, starting with you, {name}." },
-    ],
-    fact: "Geothermal power uses heat from inside the Earth. It works day and night, in any weather, with very little pollution.",
-    reward: 250,
-  },
-]
-
-export type Stage = 'new' | 'intro' | 'active' | 'outro' | 'finished'
+/** 'return' is the walk back to the Archaeology Centre after the last level */
+export type Stage = 'new' | 'intro' | 'active' | 'outro' | 'return' | 'finished'
 
 interface Dialog {
   lines: Line[]
   i: number
-  then: 'prologue' | 'intro' | 'outro' | 'none'
+  then: 'prologue' | 'intro' | 'outro' | 'epilogue' | 'none'
+  /** who is standing in front of you; everyone else is on the phone */
+  inPerson: GuideId[]
+}
+
+/** how a line reaches the player */
+export type Setting = 'person' | 'phone' | 'journal' | 'scene'
+export const settingOf = (d: Pick<Dialog, 'inPerson'>, who: string): Setting =>
+  who === 'thorne' ? 'journal' : who === 'narrator' ? 'scene' : d.inPerson.includes(who as GuideId) ? 'person' : 'phone'
+
+/** Dr. Vance leaves the Centre to join you in the valley once the Hall of Gears is done */
+export const guideAtCentre = (id: GuideId, st: { completed: string[]; stage: Stage }) =>
+  id === 'kabir' || !st.completed.includes('a11_gears') || st.stage === 'return' || st.stage === 'finished'
+
+/** the puzzle being played right now (never saved) */
+export interface Play {
+  state: number[]
+  /** wrong answers and moves made so far: they unlock the hints */
+  misses: number
+  moves: number
+  openedAt: number
+  hintsShown: number
+  /** performance.now() of the last wrong answer, for the shake */
+  missAt: number
+  /** when the Singing Stones started playing their song */
+  songAt: number
+  /** the last move won the puzzle and the finish is about to play */
+  winning: boolean
 }
 
 interface StoryState {
   chapter: number
   stage: Stage
   base: Stats | null
-  baseDelivered: number
-  seen: string[]
-  startZone: string | null
+  /** places reached and journal pages picked up in this level */
+  found: string[]
   completed: string[]
   dialog: Dialog | null
+  /** the phone is ringing: the conversation waits until it is answered */
+  ringing: { caller: string; dialog: Dialog } | null
   bookOpen: boolean
   puzzles: PuzzleState
-  /** the puzzle window that is open right now (not saved) */
   openPuzzle: PuzzleKey | null
+  play: Play | null
   ready: boolean
   saved: 'loading' | 'saving' | 'saved' | 'offline' | 'error'
   setBook: (o?: boolean) => void
   advance: () => void
   skip: () => void
   restart: () => void
+  answer: () => void
+  later: () => void
+  /** walk up to someone at the Archaeology Centre and talk */
+  talkTo: (id: GuideId) => void
+  open: (key: PuzzleKey) => void
   closePuzzle: () => void
+  tap: (piece: number) => void
+  check: () => void
+  resetPuzzle: () => void
+  replaySong: () => void
+  showHint: () => void
   solvePuzzle: (key: PuzzleKey) => void
 }
 
@@ -274,14 +114,72 @@ const DEFAULTS = {
   chapter: 0,
   stage: 'new' as Stage,
   base: null,
-  baseDelivered: 0,
-  seen: [] as string[],
-  startZone: null,
+  found: [] as string[],
   completed: [] as string[],
   dialog: null,
+  ringing: null as StoryState['ringing'],
   bookOpen: false,
   puzzles: { ...initialPuzzleState },
   openPuzzle: null as PuzzleKey | null,
+  play: null as Play | null,
+}
+
+let snoozeUntil = 0
+
+/** the people waiting at the Archaeology Centre to continue the story, if any */
+export function pendingMeet(st: { stage: Stage; chapter: number }): GuideId[] | null {
+  if (st.stage === 'return') return ['kabir', 'vance']
+  return st.stage === 'intro' ? (CHAPTERS[st.chapter]?.meet ?? null) : null
+}
+
+/** what the people at the Centre say when you drop in for help */
+function adviceFrom(id: GuideId): Line[] {
+  const st = useStory.getState()
+  const ch = CHAPTERS[st.chapter]
+  if (st.stage === 'finished') return [{ who: id, text: 'The valley is alive again, {name}. Come and admire the cases whenever you like.' }]
+  if (st.stage !== 'active' || !ch) return [{ who: id, text: 'Give me a moment to find my notes, {name}.' }]
+  const next = progressOf(ch).find((p) => !p.done)?.obj
+  const lines: Line[] = [
+    { who: id, text: id === 'kabir' ? `Level ${st.chapter + 1}, "${ch.title}". Sit a moment and let us think it through.` : `Good to see you, {name}. How is "${ch.title}" going?` },
+  ]
+  if (next) lines.push({ who: id, text: `Your next job: ${next.text.replace(/\.$/, '')}.${next.where ? ` Try here: ${next.where}.` : ''}` })
+  const puzzle = ch.objectives.find((o) => o.kind === 'puzzle')
+  if (puzzle?.kind === 'puzzle' && !st.puzzles[puzzle.puzzle]) lines.push({ who: id, text: `About the machine itself, I would say this: ${PUZZLES[puzzle.puzzle].hints[0]}` })
+  return lines
+}
+
+/** half-finished puzzles are kept while the game is open, so leaving one loses nothing */
+const halfDone = new Map<PuzzleKey, number[]>()
+
+/** seconds the Singing Stones take to sing the current round */
+export function songSeconds(key: PuzzleKey | null, state: number[]) {
+  const def = key ? PUZZLES[key] : null
+  return def?.type === 'memory' && def.rounds[state[0]] ? 0.9 + def.rounds[state[0]].song.length * 0.75 : 0
+}
+export const SONG_LEAD = 0.9
+
+/** how many of the three hints the player has earned the right to read */
+export function hintsReady(play: Play, now = Date.now()) {
+  const seconds = (now - play.openedAt) / 1000
+  return [0, 1, 2].filter((i) => play.misses >= [1, 3, 5][i] || play.moves >= [12, 30, 55][i] || seconds >= [45, 100, 170][i]).length
+}
+
+const freshPlay = (key: PuzzleKey): Play => ({
+  state: halfDone.get(key) ?? startState(PUZZLES[key]),
+  misses: 0,
+  moves: 0,
+  openedAt: Date.now(),
+  hintsShown: 0,
+  missAt: 0,
+  songAt: performance.now(),
+  winning: false,
+})
+
+/** a short pause so the last piece can finish moving before the celebration */
+function win(key: PuzzleKey) {
+  setTimeout(() => {
+    if (useStory.getState().openPuzzle === key) useStory.getState().solvePuzzle(key)
+  }, 900)
 }
 
 export const useStory = create<StoryState>()((set, get) => ({
@@ -299,17 +197,113 @@ export const useStory = create<StoryState>()((set, get) => ({
     const d = get().dialog
     if (d) finishDialog(d.then)
   },
-  restart: () => set({ ...DEFAULTS }),
-  closePuzzle: () => set({ openPuzzle: null }),
+  answer: () => {
+    const r = get().ringing
+    if (!r) return
+    sfx('ui')
+    set({ ringing: null, dialog: r.dialog })
+  },
+  later: () => {
+    snoozeUntil = Date.now() + 30000
+    set({ ringing: null })
+    setTimeout(() => tick(), 30500)
+  },
+  talkTo: (id) => {
+    const st = get()
+    if (st.dialog) return
+    const waiting = pendingMeet(st)
+    if (waiting) {
+      const lines = st.stage === 'return' ? EPILOGUE : CHAPTERS[st.chapter].intro
+      set({ ringing: null, dialog: { lines: fill(lines), i: 0, then: st.stage === 'return' ? 'epilogue' : 'intro', inPerson: waiting } })
+      return
+    }
+    set({ dialog: { lines: fill(adviceFrom(id)), i: 0, then: 'none', inPerson: [id] } })
+  },
+  restart: () => {
+    snoozeUntil = 0
+    halfDone.clear()
+    focus.active = false
+    set({ ...DEFAULTS })
+  },
+  open: (key) => {
+    const site = SITES[key]
+    focus.active = true
+    focus.x = site.x
+    focus.y = site.height
+    focus.z = site.z
+    focus.view = site.view
+    sfx('discover')
+    set({ openPuzzle: key, play: freshPlay(key) })
+  },
+  closePuzzle: () => {
+    const { openPuzzle, play } = get()
+    if (openPuzzle && play) halfDone.set(openPuzzle, play.state)
+    focus.active = false
+    set({ openPuzzle: null, play: null })
+  },
+  tap: (piece) => {
+    const { openPuzzle: key, play } = get()
+    if (!key || !play || play.winning) return
+    const def = PUZZLES[key]
+    // the stones must finish singing before anyone sings back
+    if (def.type === 'memory' && performance.now() < play.songAt + (SONG_LEAD + songSeconds(key, play.state)) * 1000 - 500) return
+    const m = move(def, play.state, piece)
+    if (m.blocked) return sfx('wrong')
+    const next: Play = { ...play, state: m.state, moves: play.moves + 1 }
+    if (m.miss) {
+      next.misses++
+      next.missAt = performance.now()
+      if (def.type === 'memory') next.songAt = performance.now() + 700
+      sfx('wrong')
+    } else {
+      sfx(def.type === 'jars' || def.type === 'pipes' ? 'water' : 'switch')
+      if (def.type === 'memory' && m.state[0] !== play.state[0]) {
+        next.songAt = performance.now() + 500
+        sfx('correct')
+      }
+    }
+    if (!needsCheck(def) && isSolved(def, m.state)) {
+      next.winning = true
+      win(key)
+    }
+    set({ play: next })
+  },
+  check: () => {
+    const { openPuzzle: key, play } = get()
+    if (!key || !play || play.winning) return
+    if (isSolved(PUZZLES[key], play.state)) {
+      set({ play: { ...play, winning: true } })
+      win(key)
+    } else {
+      sfx('wrong')
+      set({ play: { ...play, misses: play.misses + 1, missAt: performance.now() } })
+    }
+  },
+  resetPuzzle: () => {
+    const { openPuzzle: key, play } = get()
+    if (!key || !play || play.winning) return
+    sfx('switch')
+    set({ play: { ...play, state: startState(PUZZLES[key]), songAt: performance.now() } })
+  },
+  replaySong: () => {
+    const { play } = get()
+    if (play) set({ play: { ...play, state: [play.state[0], 0], songAt: performance.now() } })
+  },
+  showHint: () => {
+    const { play } = get()
+    if (play) set({ play: { ...play, hintsShown: Math.min(hintsReady(play), play.hintsShown + 1) } })
+  },
   solvePuzzle: (key) => {
     if (get().puzzles[key]) return
     const def = PUZZLES[key]
     const site = SITES[key]
-    const shot = site.shot ?? [site.x, 1.2, site.z]
+    const shot = site.shot ?? [site.x, site.height, site.z]
     const calm = useSettings.getState().access.reducedMotion
+    halfDone.delete(key)
+    focus.active = false
     // the close-up must be running before the puzzle counts as solved, so the story dialogue waits for it
-    triggerCinematic(shot, [5, 3.6, 5], calm ? 1.8 : (site.seconds ?? 4.2), def.solvedTitle, def.solvedText, () => queueMicrotask(tick))
-    set((s) => ({ openPuzzle: null, puzzles: { ...s.puzzles, [key]: true } }))
+    triggerCinematic(shot, [5, 3.6, 5], calm ? 2 : (site.seconds ?? 5), def.solvedTitle, def.solvedText, () => queueMicrotask(tick))
+    set((s) => ({ openPuzzle: null, play: null, puzzles: { ...s.puzzles, [key]: true } }))
     sfx('discover')
     sfx('fanfare')
   },
@@ -319,9 +313,7 @@ const persisted = (s: StoryState) => ({
   chapter: s.chapter,
   stage: s.stage,
   base: s.base,
-  baseDelivered: s.baseDelivered,
-  seen: s.seen,
-  startZone: s.startZone,
+  found: s.found,
   completed: s.completed,
   puzzles: s.puzzles,
 })
@@ -409,7 +401,8 @@ const fill = (lines: Line[]): Line[] => {
   return lines.map((l) => ({ ...l, text: l.text.replaceAll('{name}', name) }))
 }
 
-const totalDelivered = (d: { recycle: number; compost: number; trash: number }) => d.recycle + d.compost + d.trash
+export const pageId = (ch: Chapter, i: number) => `${ch.id}:page${i}`
+const reachId = (ch: Chapter, id: string) => `${ch.id}:${id}`
 
 export interface ObjProgress {
   obj: Obj
@@ -420,45 +413,54 @@ export interface ObjProgress {
 
 export function progressOf(ch: Chapter, st = useStory.getState(), g = useGame.getState()): ObjProgress[] {
   return ch.objectives.map((obj) => {
+    let have = 0
+    let need = 1
     if (obj.kind === 'stat') {
-      const b = st.base?.[obj.stat] ?? g.stats[obj.stat]
-      const have = Math.max(0, Math.min(obj.n, g.stats[obj.stat] - b))
-      return { obj, have, need: obj.n, done: have >= obj.n }
-    }
-    if (obj.kind === 'delivered') {
-      const have = Math.max(0, Math.min(obj.n, totalDelivered(g.delivered) - st.baseDelivered))
-      return { obj, have, need: obj.n, done: have >= obj.n }
-    }
-    if (obj.kind === 'puzzle') {
-      const done = !!st.puzzles[obj.puzzle]
-      return { obj, have: done ? 1 : 0, need: 1, done }
-    }
-    const done = st.seen.includes(obj.zone)
-    return { obj, have: done ? 1 : 0, need: 1, done }
+      need = obj.n
+      have = Math.max(0, Math.min(need, g.stats[obj.stat] - (st.base?.[obj.stat] ?? g.stats[obj.stat])))
+    } else if (obj.kind === 'pages') {
+      need = obj.pages.length
+      have = obj.pages.filter((_, i) => st.found.includes(pageId(ch, i))).length
+    } else if (obj.kind === 'puzzle') have = st.puzzles[obj.puzzle] ? 1 : 0
+    else have = st.found.includes(reachId(ch, obj.id)) ? 1 : 0
+    return { obj, have, need, done: have >= need }
   })
 }
 
-function prepare(ch: Chapter) {
-  const g = useGame.getState()
-  const need = (id: string) => ch.objectives.some((o) => o.id === id)
-  if (need('sort')) {
-    for (let i = g.trash.filter((t) => !t.inPond).length; i < 6; i++) g.spawnTrash((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 8)
-  }
-  if (need('water')) useGame.setState((s) => ({ plots: { ...s.plots, 'plot-0': 85, 'plot-1': 80 } }))
-  if (need('trees')) {
-    useGame.setState((s) => {
-      const open = s.saplings.filter((p) => !p.planted).length
-      if (open >= 2) return {}
-      const extra = SAPLING_SPOTS.filter(([x, z]) => !s.saplings.some((p) => Math.hypot(p.x - x, p.z - z) < 1.5))
-        .slice(0, 2 - open)
+/** the journal pages of a level, with whether each has been picked up */
+export function pagesOf(ch: Chapter, found = useStory.getState().found, done = false): (Page & { got: boolean })[] {
+  return ch.objectives.flatMap((o) => (o.kind === 'pages' ? o.pages.map((p, i) => ({ ...p, got: done || found.includes(pageId(ch, i)) })) : []))
+}
+/** the level that a puzzle belongs to */
+export const chapterOfPuzzle = (key: PuzzleKey) => CHAPTERS.find((c) => c.objectives.some((o) => o.kind === 'puzzle' && o.puzzle === key))
+
+/** make sure the town has enough of whatever the current level asks for, so nobody can get stuck */
+function ensureSupplies(ch: Chapter) {
+  for (const p of progressOf(ch)) {
+    if (p.done || p.obj.kind !== 'stat') continue
+    const left = p.need - p.have
+    const g = useGame.getState()
+    const stat = p.obj.stat
+    if (stat === 'sorted') {
+      for (let i = g.trash.filter((t) => !t.inPond).length; i < left + 2; i++) g.spawnTrash((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 8)
+    } else if (stat === 'pondCleaned') {
+      for (let i = g.trash.filter((t) => t.inPond).length; i < left; i++) g.spawnTrash(POND.x + (Math.random() - 0.5) * 6, POND.z + (Math.random() - 0.5) * 6, true)
+    } else if (stat === 'watered') {
+      if (Object.values(g.plots).filter((v) => v >= 60).length < left) useGame.setState((s) => ({ plots: { ...s.plots, 'plot-0': 85, 'plot-1': 80, 'plot-2': 75 } }))
+    } else if (stat === 'trees') {
+      const open = g.saplings.filter((s) => !s.planted).length
+      if (open >= left) continue
+      const extra = SAPLING_SPOTS.filter(([x, z]) => !g.saplings.some((s) => Math.hypot(s.x - x, s.z - z) < 1.5))
+        .slice(0, left - open)
         .map(([x, z], i) => ({ id: `story-sapling-${Date.now()}-${i}`, x, z, planted: false }))
-      return { saplings: makeRoomForTrees([...s.saplings, ...extra], s.elapsed, 2) }
-    })
-  }
-  if (need('tap')) useGame.setState((s) => ({ leaks: { ...s.leaks, [TAPS[0].id]: true } }))
-  if (need('pond')) {
-    const inPond = g.trash.filter((t) => t.inPond).length
-    for (let i = inPond; i < 2; i++) g.spawnTrash(POND.x + (Math.random() - 0.5) * 6, POND.z + (Math.random() - 0.5) * 6, true)
+      useGame.setState({ saplings: makeRoomForTrees([...g.saplings, ...extra], g.elapsed, left) })
+    } else if (stat === 'tapsFixed') {
+      if (TAPS.filter((t) => g.leaks[t.id]).length < left) useGame.setState((s) => ({ leaks: { ...s.leaks, ...Object.fromEntries(TAPS.slice(0, left).map((t) => [t.id, true])) } }))
+    } else if (stat === 'lightsOff') {
+      if (HOUSES.filter((h) => g.lights[h.id]).length < left) useGame.setState((s) => ({ lights: { ...s.lights, [HOUSES[1].id]: true, [HOUSES[3].id]: true, [HOUSES[5].id]: true } }))
+    } else if (stat === 'turned') {
+      if (HEAPS.filter((h) => g.heaps[h.id]).length < left) useGame.setState((s) => ({ heaps: { ...s.heaps, ...Object.fromEntries(HEAPS.slice(0, left).map((h) => [h.id, true])) } }))
+    }
   }
 }
 
@@ -466,22 +468,27 @@ function finishDialog(then: Dialog['then']) {
   const st = useStory.getState()
   const g = useGame.getState()
   const ch = CHAPTERS[st.chapter]
+  if (then === 'epilogue') {
+    useStory.setState({ dialog: null, stage: 'finished', bookOpen: true })
+    g.pushToast({ kind: 'badge', emoji: '🏆', title: 'Master Explorer!', text: 'You finished all sixteen levels of the Lost Chronicles.' })
+    return
+  }
   if (then === 'prologue') {
     useStory.setState({ dialog: null, stage: 'intro' })
     return
   }
   if (then === 'intro') {
-    prepare(ch)
-    useStory.setState({ dialog: null, stage: 'active', base: { ...useGame.getState().stats }, baseDelivered: totalDelivered(useGame.getState().delivered), seen: [], startZone: g.zone })
-    g.pushToast({ kind: 'info', emoji: ch.emoji, title: `Chapter ${st.chapter + 1}: ${ch.title}`, text: "Press J for Thorne's journal. Follow the golden light to find the next puzzle." })
+    useStory.setState({ dialog: null, stage: 'active', base: { ...g.stats }, found: [] })
+    ensureSupplies(ch)
+    g.pushToast({ kind: 'info', emoji: ch.emoji, title: `Level ${st.chapter + 1}: ${ch.title}`, text: "Follow the golden light. Press J for Thorne's journal." })
     return
   }
   if (then === 'outro') {
     g.addCoins(ch.reward, `${ch.relic.name} found!`)
     g.pushToast({ kind: 'badge', emoji: ch.relic.emoji, title: `${ch.relic.name} found!`, text: ch.fact })
     const completed = [...st.completed, ch.id]
-    if (st.chapter + 1 >= CHAPTERS.length) useStory.setState({ dialog: null, stage: 'finished', completed, bookOpen: true })
-    else useStory.setState({ dialog: null, chapter: st.chapter + 1, stage: 'intro', base: null, seen: [], completed })
+    if (st.chapter + 1 >= CHAPTERS.length) useStory.setState({ dialog: null, stage: 'return', completed })
+    else useStory.setState({ dialog: null, chapter: st.chapter + 1, stage: 'intro', base: null, found: [], completed })
     return
   }
   useStory.setState({ dialog: null })
@@ -492,7 +499,7 @@ const busy = () => {
   return s.screen !== 'playing' || s.paused || s.roundComplete || !!s.chatWith || s.shopOpen || s.goodsCounter !== 0 || s.invOpen || s.binOpen || s.quiz !== null || s.bigMap || s.badgesOpen || !!s.carrying || cinematic.active || !!useStory.getState().openPuzzle
 }
 
-/** is every objective listed before this one finished? */
+/** is every objective listed before this puzzle finished? */
 function blockerFor(ch: Chapter, key: PuzzleKey): string | null {
   for (const p of progressOf(ch)) {
     if (p.obj.kind === 'puzzle' && p.obj.puzzle === key) return null
@@ -501,22 +508,60 @@ function blockerFor(ch: Chapter, key: PuzzleKey): string | null {
   return null
 }
 
-/** tell the world which puzzle is waiting, and keep the valley shut until its gate is solved */
+export const GATE_LEVEL = 'a07_gate'
+
+/** tell the world what the story is waiting for, and keep the valley shut until its gate is solved */
 function syncWorld() {
   const st = useStory.getState()
   const ch = CHAPTERS[st.chapter]
-  const next = st.stage === 'active' && ch ? ch.objectives.find((o) => o.kind === 'puzzle' && !st.puzzles[o.puzzle]) : undefined
-  const key = next?.kind === 'puzzle' ? next.puzzle : null
+  const prog = st.stage === 'active' && ch ? progressOf(ch) : []
+  const nextPuzzle = prog.find((p) => p.obj.kind === 'puzzle' && !p.done)?.obj
+  const key = nextPuzzle?.kind === 'puzzle' ? nextPuzzle.puzzle : null
   storySite.key = key
   storySite.locked = key ? blockerFor(ch, key) : null
 
-  const open = st.puzzles.canyonGateUnlocked || st.completed.includes('ch6_canyon')
+  // the guiding light: the nearest missing page, then a place to reach, then the puzzle (eco jobs are all over town)
+  let beacon: { x: number; z: number } | null = null
+  const first = prog.find((p) => !p.done && p.obj.kind !== 'stat')?.obj
+  if (first?.kind === 'pages') {
+    const left = first.pages.filter((_, i) => !st.found.includes(pageId(ch, i)))
+    beacon = left.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0] ?? null
+  } else if (first?.kind === 'reach') beacon = first
+  else if (first?.kind === 'puzzle' && !storySite.locked) beacon = SITES[first.puzzle]
+  storySite.meet = pendingMeet(st)
+  if (storySite.meet) beacon = { x: (GUIDES[0].x + GUIDES[1].x) / 2, z: ARCHAEOLOGY.z0 + 3.6 }
+  storySite.beacon = beacon
+
+  const open = st.puzzles.gate || st.completed.includes(GATE_LEVEL)
   // only raise the barrier while the player is on the town side, so nobody gets trapped in the valley
   const shut = !open && player.z < GATE_BARRIER_Z - 1.2
   GATE_BARRIER.forEach((c, i) => {
     if (open) setDynamicObstacle(`valley-gate-${i}`, null)
     else if (shut) setDynamicObstacle(`valley-gate-${i}`, c)
   })
+}
+
+/** pick up journal pages and notice arrivals as the player walks */
+function explore() {
+  const st = useStory.getState()
+  const g = useGame.getState()
+  if (st.stage !== 'active' || g.screen !== 'playing' || st.dialog) return
+  const ch = CHAPTERS[st.chapter]
+  for (const o of ch.objectives) {
+    if (o.kind === 'pages') {
+      for (let i = 0; i < o.pages.length; i++) {
+        const p = o.pages[i]
+        const id = pageId(ch, i)
+        if (useStory.getState().found.includes(id) || Math.hypot(p.x - player.x, p.z - player.z) > 1.7) continue
+        useStory.setState((s) => ({ found: [...s.found, id] }))
+        sfx('discover')
+        g.pushToast({ kind: 'badge', emoji: '📜', title: 'Journal page found', text: p.text })
+      }
+    } else if (o.kind === 'reach') {
+      const id = reachId(ch, o.id)
+      if (!useStory.getState().found.includes(id) && Math.hypot(o.x - player.x, o.z - player.z) <= o.r) useStory.setState((s) => ({ found: [...s.found, id] }))
+    }
+  }
 }
 
 function tick() {
@@ -527,35 +572,75 @@ function tick() {
   if (!st.ready) return
   if (st.stage === 'active') {
     const ch = CHAPTERS[st.chapter]
-    if (st.startZone !== null && g.zone !== st.startZone) useStory.setState({ startZone: null })
-    else if (g.zone && g.zone !== st.startZone && !st.seen.includes(g.zone)) useStory.setState({ seen: [...st.seen, g.zone] })
     if (st.base) {
       const fixed = { ...st.base }
       let changed = false
-      for (const k of Object.keys(fixed) as (keyof Stats)[]) if (g.stats[k] < fixed[k]) ((fixed[k] = g.stats[k]), (changed = true))
+      for (const k of Object.keys(fixed) as (keyof Stats)[]) {
+        if (g.stats[k] < fixed[k]) {
+          fixed[k] = g.stats[k]
+          changed = true
+        }
+      }
       if (changed) useStory.setState({ base: fixed })
     }
     if (progressOf(ch).every((p) => p.done)) useStory.setState({ stage: 'outro' })
   }
   const now = useStory.getState()
-  if (now.dialog || busy()) return
-  if (now.stage === 'new') useStory.setState({ dialog: { lines: fill(PROLOGUE), i: 0, then: 'prologue' } })
-  else if (now.stage === 'intro') useStory.setState({ dialog: { lines: fill(CHAPTERS[now.chapter].intro), i: 0, then: 'intro' } })
-  else if (now.stage === 'outro') useStory.setState({ dialog: { lines: fill(CHAPTERS[now.chapter].outro), i: 0, then: 'outro' } })
+  if (now.dialog || now.ringing || busy()) return
+  // conversations at the Centre wait until the player walks over and starts them
+  if (pendingMeet(now)) return
+  if (now.stage !== 'new' && now.stage !== 'intro' && now.stage !== 'outro') return
+  const lines = fill(now.stage === 'new' ? PROLOGUE : now.stage === 'intro' ? CHAPTERS[now.chapter].intro : CHAPTERS[now.chapter].outro)
+  const dialog: Dialog = { lines, i: 0, then: now.stage === 'new' ? 'prologue' : now.stage === 'intro' ? 'intro' : 'outro', inPerson: [] }
+  // what you have just seen or read can follow straight on; a person who is somewhere else has to ring first
+  const caller = lines.find((l) => settingOf(dialog, l.who) === 'phone')?.who
+  if (now.stage === 'outro' && settingOf(dialog, lines[0].who) !== 'phone') useStory.setState({ dialog })
+  else if (!caller) useStory.setState({ dialog })
+  else if (Date.now() >= snoozeUntil) useStory.setState({ ringing: { caller, dialog } })
+}
+
+/** tell the camera and the characters when a conversation is going on */
+function staging(s: StoryState) {
+  const d = s.dialog
+  const line = d?.lines[d.i]
+  if (!d || !line) {
+    if (conversation.story) {
+      conversation.story = false
+      conversation.mode = 'none'
+    }
+    return
+  }
+  const setting = settingOf(d, line.who)
+  conversation.story = true
+  conversation.speaker = line.who
+  const guide = GUIDES.find((g) => g.id === (setting === 'person' ? line.who : d.inPerson[0]))
+  if (guide) {
+    conversation.mode = 'talk'
+    conversation.x = guide.x
+    conversation.z = guide.z
+  } else conversation.mode = setting === 'phone' ? 'phone' : 'none'
 }
 
 if (typeof window !== 'undefined') {
   queueMicrotask(() => {
     useGame.subscribe(tick)
   })
+  window.setInterval(explore, 200)
+  window.setInterval(() => {
+    const st = useStory.getState()
+    if (st.stage === 'active' && useGame.getState().screen === 'playing') ensureSupplies(CHAPTERS[st.chapter])
+  }, 6000)
 }
 useStory.subscribe((s, p) => {
-  if (s.stage !== p.stage || s.dialog !== p.dialog || s.ready !== p.ready || s.puzzles !== p.puzzles || s.openPuzzle !== p.openPuzzle || s.chapter !== p.chapter) tick()
+  if (s.dialog !== p.dialog) staging(s)
+  if (s.stage !== p.stage || s.dialog !== p.dialog || s.ready !== p.ready || s.puzzles !== p.puzzles || s.found !== p.found || s.openPuzzle !== p.openPuzzle || s.chapter !== p.chapter) tick()
 })
 
 /** the player pressed E at the puzzle the story is waiting for */
-function usePuzzleSite() {
+function usePuzzleSite(e: Event) {
+  const target = (e as CustomEvent<{ id?: string }>).detail?.id
   syncWorld()
+  if (target === 'kabir' || target === 'vance') return useStory.getState().talkTo(target)
   const { key, locked } = storySite
   if (!key) return
   if (locked) {
@@ -563,6 +648,7 @@ function usePuzzleSite() {
     useGame.getState().pushToast({ kind: 'info', emoji: '🔒', title: 'It will not budge yet', text: `First: ${locked}.` })
     return
   }
-  useStory.setState({ openPuzzle: key })
+  useStory.getState().open(key)
 }
 if (typeof window !== 'undefined') window.addEventListener('eco-puzzle', usePuzzleSite)
+guideGate.present = (id) => guideAtCentre(id, useStory.getState())

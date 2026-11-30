@@ -127,7 +127,7 @@ export function Dock({ onSettings, settingsOpen }: { onSettings: () => void; set
   return (
     <div className="glass pointer-events-auto grid grid-cols-4 gap-0.5 p-0.5 sm:p-1 sm:flex sm:items-center sm:gap-0.5 shadow-lg">
       <DockButton icon="tasks" label="Tasks (T)" onClick={() => setTasks()} active={tasksOpen} badge={`${done}/${tasks.length}`} />
-      <DockButton icon="book" label="Story book (J)" onClick={() => setBook()} active={bookOpen} badge={`${sparks}/7`} />
+      <DockButton icon="book" label="Story book (J)" onClick={() => setBook()} active={bookOpen} badge={`${sparks}/16`} />
       <DockButton icon="target" label="Daily missions, home & trees (P)" onClick={() => setPanel(panel ? null : 'missions')} active={!!panel} badge={claimable > 0 ? `${claimable}✓` : open || undefined} />
       <DockButton icon="mic" label={voiceOn ? 'Leave voice chat' : 'Join voice chat (hold G to talk)'} onClick={() => (voiceOn ? useVoice.getState().leave() : void useVoice.getState().join())} active={voiceOn || voiceBusy} badge={voiceOn ? '●' : undefined} />
       <DockButton icon="bag" label="Backpack (I)" onClick={() => setInv()} active={invOpen} badge={coins} />

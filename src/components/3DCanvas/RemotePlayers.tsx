@@ -4,7 +4,7 @@ import type { Group } from 'three'
 import { useGame, type Profile } from '../../state/gameStore'
 import { TRASH_BY_ID } from '../../state/gameData'
 import { env, remotePlayers } from '../../state/sceneRegistry'
-import { SCHOOL_FIELD, groundY, type VehicleKind } from '../../state/world'
+import { SCHOOL_FIELD, surfaceY, type VehicleKind } from '../../state/world'
 import { Label } from './primitives'
 import { VehicleMesh } from './Vehicles'
 import { leadTurn } from '../../utils/headTurn'
@@ -61,7 +61,7 @@ function RemotePlayer({ id, profile }: { id: string; profile: Profile }) {
     const prevJ = jumpY.current
     jumpY.current += ((r.jump ?? 0) - jumpY.current) * (1 - Math.exp(-dt * 22))
     anim.current.jumpVy = (jumpY.current - prevJ) / Math.max(dt, 1e-3)
-    g.position.set(p.x, 0.06 + groundY(p.x, p.z) + jumpY.current, p.z)
+    g.position.set(p.x, surfaceY(p.x, p.z) + jumpY.current, p.z)
     g.rotation.y = p.h
     anim.current.speed += ((r.moving ? (r.running ? 1.6 : 1) : 0) - anim.current.speed) * Math.min(1, dt * 10)
     anim.current.armsUp = !!r.carry && !r.vehicle

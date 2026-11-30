@@ -6,9 +6,10 @@ import { StatsBar } from './StatsBar'
 import { MiniMap } from './MiniMap'
 import { TaskPopup } from './TaskList'
 import { Toasts } from './Toasts'
-import { StoryBook, StoryDialog, StoryTracker } from './Story'
+import { IncomingCall, StoryBook, StoryDialog, StoryTracker } from './Story'
 import { CinematicOverlay } from './CinematicOverlay'
-import { PuzzleModal } from './PuzzleModal'
+import { PuzzlePanel } from './PuzzlePanel'
+import { useStory } from '../../state/story'
 import { HelpPopup } from './HelpCard'
 import { ChatPanel } from './ChatPanel'
 import { Captions, InteractPrompt, ZoneBanner } from './Prompts'
@@ -33,10 +34,13 @@ export function HUD() {
   const paused = useGame((s) => s.paused)
   const playing = useGame((s) => s.screen === 'playing')
   const togglePause = useGame((s) => s.togglePause)
+  // while a puzzle is being played only the puzzle and the story are on screen
+  const puzzling = useStory((s) => !!s.openPuzzle)
   if (!playing) return null
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
+      <div className={puzzling ? 'hidden' : 'contents'}>
       {/* Top-left: profile + stats */}
       <div className="pointer-events-auto absolute top-2 sm:top-3 left-2 sm:left-3 flex flex-col gap-1.5 sm:gap-2 z-20">
         <StatsBar />
@@ -77,11 +81,14 @@ export function HUD() {
       {/* Mobile Dual Joysticks & Action Controls */}
       <TouchControls />
 
+      </div>
+
       <TaskPopup />
       <VoiceBar />
       <CinematicOverlay />
       <StoryBook />
-      <PuzzleModal />
+      <PuzzlePanel />
+      <IncomingCall />
       <StoryDialog />
       <Suspense fallback={null}>
       <ShopModal />

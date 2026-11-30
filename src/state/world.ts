@@ -5,6 +5,7 @@
  * Coordinates are world units on the ground plane (x, z). The camera looks
  * from +x/+z, so on screen: up = (-x,-z), right = (+x,-z).
  */
+import { SITES } from './storySites'
 
 export const WORLD_HALF = 80
 export const WORLD_MIN_X = -80
@@ -12,7 +13,7 @@ export const WORLD_MAX_X = 80
 export const WORLD_MIN_Z = -80
 export const WORLD_MAX_Z = 145
 /** zones in the southern valley, which stays shut until the story opens its gate */
-export const VALLEY_ZONES = ['gears', 'sanctuary', 'canyon', 'ruins']
+export const VALLEY_ZONES = ['gears', 'sanctuary', 'canyon', 'court', 'gardens', 'mural', 'grove', 'observatory', 'springs', 'cavern', 'ruins']
 /** the barrier across the arch bridge */
 export const GATE_BARRIER_Z = 82.8
 export const GATE_BARRIER = [-2.9, -1.7, 0, 1.7, 2.9].map((x) => ({ x, z: GATE_BARRIER_Z, r: 0.75 }))
@@ -248,6 +249,7 @@ export const NO_GRASS: Rect[] = [
   ECO_HUB,
   HUB_YARD,
   { x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
+  { x0: 2.2, x1: 12.8, z0: 11.7, z1: 19.3 }, // the Archaeology Centre
 ]
 
 const FLOWER_BEDS_ALL: { x: number; z: number; w: number; d: number }[] = [
@@ -567,10 +569,105 @@ export interface Zone extends Rect {
   emoji: string
 }
 
+/* ------------------------------------------------------------------ */
+/* The Archaeology Centre                                              */
+/* ------------------------------------------------------------------ */
+
+/** an open-fronted museum by the plaza: walls on the north and west, so the camera can see inside */
+export const ARCHAEOLOGY = rect(7.5, 15.5, 10, 7)
+export type GuideId = 'vance' | 'kabir'
+/** the two people who work there (rot is the way they face when nobody is talking to them) */
+export const GUIDES: { id: GuideId; name: string; x: number; z: number; rot: number }[] = [
+  { id: 'kabir', name: 'Mr. Kabir', x: 5.2, z: 14.5, rot: 0.5 },
+  { id: 'vance', name: 'Dr. Vance', x: 9.6, z: 14.3, rot: 0.2 },
+]
+
+/** a great ruin stands just behind (north of) each valley puzzle, where it never hides the puzzle from the camera */
+export const RUIN_BACKDROPS: { kind: 'tower' | 'terrace' | 'mural' | 'grove' | 'observatory' | 'aqueduct' | 'cavern'; x: number; z: number; w: number }[] = [
+  { kind: 'tower', x: -48, z: 98, w: 7 },
+  { kind: 'terrace', x: 30, z: 99, w: 7.5 },
+  { kind: 'mural', x: 52, z: 102.4, w: 6 },
+  { kind: 'grove', x: -58, z: 123.6, w: 5 },
+  { kind: 'observatory', x: -34, z: 127.2, w: 7 },
+  { kind: 'aqueduct', x: 34, z: 128, w: 9 },
+  { kind: 'cavern', x: 58, z: 123.6, w: 8 },
+]
+
+/* ------------------------------------------------------------------ */
+/* The overgrown Ancient Valley                                        */
+/* ------------------------------------------------------------------ */
+
+/** stone trails joining the ruins; each is a list of points */
+export const VALLEY_TRAILS: XZ[][] = [
+  [[0, 97], [-16, 99], [-34, 101], [-45, 104]],
+  [[0, 97], [14, 100], [27, 104], [42, 101], [52, 105]],
+  [[-48, 108], [-60, 116], [-58, 127]],
+  [[-54, 130], [-45, 126], [-36, 130]],
+  [[-14, 130], [-22, 126], [-31, 131]],
+  [[14, 130], [22, 127], [31, 131]],
+  [[37, 133], [46, 128], [55, 130]],
+  [[52, 111], [60, 119], [58, 127]],
+  [[0, 112], [-12, 110], [-19, 111]],
+]
+
+const segDist = (x: number, z: number, a: XZ, b: XZ) => {
+  const dx = b[0] - a[0]
+  const dz = b[1] - a[1]
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
+  return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
+}
+export const trailDist = (x: number, z: number) => Math.min(...VALLEY_TRAILS.flatMap((line) => line.slice(1).map((p, i) => segDist(x, z, line[i], p))))
+
+/** places in the valley that must stay open: [x, z, radius] */
+const VALLEY_CLEARINGS: [number, number, number][] = [
+  // the puzzle courts
+  [-48, 104, 7.5], [30, 104, 7], [52, 107, 6.5], [-22, 109, 10], [-58, 130, 7.5], [-34, 133, 7], [34, 133, 6.5], [58, 130, 7.5], [0, 126, 17],
+  // where journal pages lie
+  [-30, 99, 2], [-68, 113, 2], [16, 98, 2], [44, 97, 2], [70, 100, 2], [41, 118, 2], [-40, 117, 2], [-11, 99, 2], [-71, 121, 2], [-46, 141, 2], [-74, 142, 2],
+  [-17, 140, 2], [-46, 121, 2], [-16, 121, 2], [18, 141, 2], [71, 121, 2], [46, 142, 2], [-71, 97, 2], [71, 143, 2], [0, 143, 2],
+]
+
+export interface ValleyPlant {
+  x: number
+  z: number
+  /** overall size */
+  s: number
+  /** 0 great old tree, 1 pine, 2 young tree */
+  kind: number
+}
+
+/** the ancient forest that has grown over the ruins (the same layout every time, so collision and drawing agree) */
+export const VALLEY_TREES: ValleyPlant[] = (() => {
+  let seed = 1973
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  const out: ValleyPlant[] = []
+  for (let i = 0; i < 4000 && out.length < 190; i++) {
+    const x = (rnd() * 2 - 1) * 77.5
+    const z = 94.5 + rnd() * 49
+    const kind = rnd() < 0.34 ? 0 : rnd() < 0.6 ? 1 : 2
+    const s = 0.85 + rnd() * (kind === 0 ? 0.75 : 0.45)
+    if (Math.abs(x) < 10 && z < 119) continue // the avenue and its colonnade
+    if (RUIN_BACKDROPS.some((b) => Math.abs(x - b.x) < b.w / 2 + 1.6 && Math.abs(z - b.z) < 2.4)) continue
+    if (trailDist(x, z) < 2.6) continue
+    if (VALLEY_CLEARINGS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.6)) continue
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 2.7 + (kind === 0 ? 0.9 : 0))) continue
+    out.push({ x, z, s, kind })
+  }
+  return out
+})()
+
 /** First match wins, so put small zones before big ones */
 export const ZONES: Zone[] = [
   { id: 'gears', name: 'Hall of Gears', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
   { id: 'sanctuary', name: 'Sunken Sanctuary', emoji: '✨', x0: -22, x1: 22, z0: 116, z1: 138 },
+  { id: 'court', name: "The Builders' Court", emoji: '🗼', x0: -62, x1: -38, z0: 96, z1: 116 },
+  { id: 'gardens', name: 'The Hanging Gardens', emoji: '🏺', x0: 20, x1: 40, z0: 96, z1: 115 },
+  { id: 'mural', name: 'The Mural Hall', emoji: '🧩', x0: 43, x1: 66, z0: 97, z1: 117 },
+  { id: 'grove', name: 'The Echo Grove', emoji: '🔔', x0: -70, x1: -48, z0: 120, z1: 142 },
+  { id: 'observatory', name: 'The Star Observatory', emoji: '🔭', x0: -44, x1: -23, z0: 122, z1: 143 },
+  { id: 'springs', name: 'The Old Aqueduct', emoji: '💧', x0: 23, x1: 44, z0: 122, z1: 143 },
+  { id: 'cavern', name: 'The Crystal Cavern', emoji: '💠', x0: 48, x1: 70, z0: 120, z1: 142 },
+  { id: 'archaeology', name: 'Archaeology Centre', emoji: '🏛️', x0: 2, x1: 13, z0: 11, z1: 20 },
   { id: 'canyon', name: 'The Canyon Pass', emoji: '⛰️', x0: -35, x1: 35, z0: 75, z1: 92 },
   { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: -75, x1: 75, z0: 92, z1: 145 },
   { id: 'store', name: 'CYBERSQUARE Store', emoji: '🛍️', x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
@@ -604,6 +701,7 @@ export const PATHS: Rect[] = [
   { x0: 9, x1: 55, z0: -1.5, z1: 1.5 }, // east (to the beach)
   { x0: -1.5, x1: 1.5, z0: LEARNING_CORNER.z1, z1: -24.5 }, // north to the Learning Centre
   { x0: -1.5, x1: 1.5, z0: 6, z1: 45.5 }, // south (over the bridge)
+  { x0: 1.5, x1: 8.5, z0: 19, z1: 21.2 }, // to the Archaeology Centre steps
   // path continuing through Whispering Woods to the canyon pass
   { x0: -2, x1: 2, z0: 45.5, z1: 82 },
   // the ancient arch bridge across the gorge
@@ -745,7 +843,12 @@ const PROP_RECTS: Rect[] = [
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, WORLD_HALF - 1.5, WORLD_HALF - 1.3),
   // the rocks of the sea cave on Sunset Beach, and the gear wall in the Hall of Gears
   { x0: 46, x1: 48.5, z0: 20, z1: 27.1 },
-  { x0: -26.4, x1: -18.8, z0: 104.2, z1: 105 },
+  { x0: -26.4, x1: -17.4, z0: 103.2, z1: 104.2 },
+  // the north and west walls of the Archaeology Centre
+  { x0: ARCHAEOLOGY.x0, x1: ARCHAEOLOGY.x1, z0: ARCHAEOLOGY.z0 - 0.1, z1: ARCHAEOLOGY.z0 + 0.95 },
+  { x0: ARCHAEOLOGY.x0 - 0.1, x1: ARCHAEOLOGY.x0 + 0.95, z0: ARCHAEOLOGY.z0, z1: ARCHAEOLOGY.z1 },
+  // the landmark ruins behind each valley puzzle
+  ...RUIN_BACKDROPS.map((b) => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - 0.5, z1: b.z + 0.5 })),
   // canyon chasm on both sides of the arch bridge
   { x0: WORLD_MIN_X, x1: -3.6, z0: 83.5, z1: 91 },
   { x0: 3.6, x1: WORLD_MAX_X, z0: 83.5, z1: 91 },
@@ -786,6 +889,13 @@ export const OBSTACLE_CIRCLES: Circle[] = [
   ...BIN_SLOTS.map((b) => ({ x: b.x, z: b.z, r: 0.42 })),
   // Canyon Gate Monolith
   { x: 0, z: 81.5, r: 0.9 },
+  // the ancient forest
+  ...VALLEY_TREES.map((t) => ({ x: t.x, z: t.z, r: (t.kind === 0 ? 0.62 : 0.42) * t.s })),
+  // the people and the map table at the Archaeology Centre
+  ...GUIDES.map((g) => ({ x: g.x, z: g.z, r: 0.38 })),
+  { x: 7.4, z: 16.8, r: 0.75 },
+  // the solid parts of the puzzle machines (the rest can be walked over)
+  ...Object.values(SITES).flatMap((s) => (s.solid ? [{ x: s.x, z: s.z, r: s.solid }] : [])),
   // the bridge braziers, and the Sentinel Stone in the Pine Forest
   { x: -4.3, z: 82.2, r: 0.4 },
   { x: 4.3, z: 82.2, r: 0.4 },
@@ -941,3 +1051,97 @@ export function findTruckPark(b: { x: number; z: number }, from: { x: number; z:
   }
   return best
 }
+
+/* ------------------------------------------------------------------ */
+/* The real top of whatever is drawn under your feet                    */
+/* ------------------------------------------------------------------ */
+
+type Slab = Rect & { top: number }
+const slab = (x0: number, x1: number, z0: number, z1: number, top: number): Slab => ({ x0, x1, z0, z1, top })
+const ROAD_HALF = ROAD_W / 2
+
+/** every raised floor in the game with the height of its top face (these match the meshes that draw them) */
+const SLABS: Slab[] = [
+  slab(-45, -29, -WORLD_HALF - 1, WORLD_HALF + 1, 0.04), // Maple Street lawn
+  ...PATHS.filter((p) => p.z0 < 82).map((p) => ({ ...p, top: 0.085 })),
+  // the main road, its pavements, lane marks and zebra crossing
+  slab(ROAD_X - ROAD_HALF, ROAD_X + ROAD_HALF, -WORLD_HALF - 1, WORLD_HALF + 1, 0.1),
+  slab(ROAD_X - ROAD_HALF - WALK_W, ROAD_X - ROAD_HALF, -WORLD_HALF - 1, WORLD_HALF + 1, 0.16),
+  slab(ROAD_X + ROAD_HALF, ROAD_X + ROAD_HALF + WALK_W, -WORLD_HALF - 1, WORLD_HALF + 1, 0.16),
+  slab(ROAD_X - 0.09, ROAD_X + 0.09, -WORLD_HALF - 1, WORLD_HALF + 1, 0.125),
+  slab(ROAD_X - 5, ROAD_X + 5, -1.3, 1.3, 0.13),
+  // the cross roads, their pavements and the junctions
+  ...ROADS_EW.flatMap((r) => [
+    slab(-WORLD_HALF - 1, WORLD_HALF + 1, r.z - ROAD_HALF, r.z + ROAD_HALF, 0.125),
+    slab(-WORLD_HALF - 1, ROAD_X - ROAD_HALF - WALK_W, r.z - ROAD_HALF - WALK_W, r.z - ROAD_HALF, 0.16),
+    slab(-WORLD_HALF - 1, ROAD_X - ROAD_HALF - WALK_W, r.z + ROAD_HALF, r.z + ROAD_HALF + WALK_W, 0.16),
+    slab(ROAD_X + ROAD_HALF + WALK_W, WORLD_HALF + 1, r.z - ROAD_HALF - WALK_W, r.z - ROAD_HALF, 0.16),
+    slab(ROAD_X + ROAD_HALF + WALK_W, WORLD_HALF + 1, r.z + ROAD_HALF, r.z + ROAD_HALF + WALK_W, 0.16),
+  ]),
+  slab(BEACH.x0, SEA.x0, BEACH.z0, BEACH.z1, 0.09), // beach sand
+  slab(28, 38, 16, 24, 0.055), // farm yard
+  { ...SCHOOL_FIELD, top: 0.072 },
+  slab(STORE.x0, STORE.x1, STORE.z0, STORE.z1, 0.135),
+  { ...HUB_YARD, top: 0.1 },
+  { ...LEARNING_FORECOURT, top: 0.1 },
+  { ...ARCHAEOLOGY, top: 0.14 },
+  // the valley: gorge approaches, avenue, the Hall of Gears and the Sanctuary terraces
+  slab(-3.5, 3.5, 96, 116, 0.085),
+  slab(-29, -15, 103, 115, 0.3),
+  slab(-12, 12, 116, 136, 0.16),
+  slab(-9, 9, 118.5, 133.5, 0.29),
+  slab(-6, 6, 121, 131, 0.43),
+]
+
+/** round floors under the puzzle machines and the parking pads of the vehicle stands */
+const ROUND_FLOORS: { x: number; z: number; r: number; top: number }[] = [
+  // the sundial's steps
+  { x: HEART_POS[0], z: HEART_POS[1], r: 2.2, top: 0.12 },
+  { x: HEART_POS[0], z: HEART_POS[1], r: 1.8, top: 0.24 },
+  { x: HEART_POS[0], z: HEART_POS[1], r: 1.4, top: 0.36 },
+  { x: SITES.gate.x, z: SITES.gate.z, r: 3.2, top: 0.1 },
+  { x: SITES.singing.x, z: SITES.singing.z, r: 3.3, top: 0.08 },
+  { x: SITES.mirror.x, z: SITES.mirror.z, r: 2.2, top: 0.12 },
+  { x: SITES.crystal.x, z: SITES.crystal.z, r: 2.5, top: 0.12 },
+  // the Solarium rings step up towards the middle
+  { x: SITES.solarium.x, z: SITES.solarium.z, r: 3.7, top: 0.52 },
+  { x: SITES.solarium.x, z: SITES.solarium.z, r: 3.05, top: 0.64 },
+  { x: SITES.solarium.x, z: SITES.solarium.z, r: 2.35, top: 0.76 },
+  // each pad is level, at the height of the highest thing under either wheel (such as a path kerb)
+  ...STANDS.map((s) => ({ x: s.x, z: s.z, r: 0.9, top: Math.max(...[-0.62, 0, 0.62].map((d) => surfaceBase(s.x + Math.sin(s.rot) * d, s.z + Math.cos(s.rot) * d))) + 0.005 })),
+]
+
+function surfaceBase(x: number, z: number) {
+  if (PATHS.some((p) => x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1)) return Math.max(0.085, ...SLABS.filter((s) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1).map((s) => s.top))
+  return Math.max(0.035, kerbTop(x, z), ...SLABS.filter((s) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1).map((s) => s.top))
+}
+
+/** the footpaths have a stone kerb along their edges */
+function kerbTop(x: number, z: number) {
+  let top = 0
+  for (const p of PATHS) {
+    if (p.z0 >= 82 || p.x1 - p.x0 < 1 || p.z1 - p.z0 < 1) continue
+    const outside = distToRect(x, z, p)
+    if (outside > 0.16) continue
+    if (outside === 0) return 0 // inside a path, even where it meets another
+    top = 0.13
+  }
+  return top
+}
+
+/** how high your feet (or wheels) rest at (x, z) */
+export function surfaceY(x: number, z: number): number {
+  const raised = groundY(x, z)
+  let h = raised > 0.001 ? raised + 0.06 : 0
+  for (const s of SLABS) if (s.top > h && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) h = s.top
+  for (const c of ROUND_FLOORS) {
+    if (c.top <= h || Math.abs(x - c.x) > c.r || Math.abs(z - c.z) > c.r) continue
+    if (Math.hypot(x - c.x, z - c.z) <= c.r) h = c.top
+  }
+  return Math.max(h, kerbTop(x, z))
+}
+
+/** the height that keeps both wheels of something riding along `heading` on top of the ground */
+export const rideY = (x: number, z: number, heading: number, reach = 0.62) =>
+  Math.max(surfaceY(x, z), surfaceY(x + Math.sin(heading) * reach, z + Math.cos(heading) * reach), surfaceY(x - Math.sin(heading) * reach, z - Math.cos(heading) * reach))
+

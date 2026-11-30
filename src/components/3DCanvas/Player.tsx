@@ -4,14 +4,14 @@ import * as THREE from 'three'
 import type { Group } from 'three'
 import { useGame, findInteraction } from '../../state/gameStore'
 import { TRASH_BY_ID } from '../../state/gameData'
-import { act, bodies, cinematic, dress, emitBurst, env, keys, npcPositions, player, remotePlayers, touchInput, view } from '../../state/sceneRegistry'
+import { act, bodies, cinematic, conversation, dress, focus, emitBurst, env, keys, npcPositions, player, remotePlayers, touchInput, view } from '../../state/sceneRegistry'
 import { useSettings } from '../../state/settings'
 import { footstepsOn, sfx } from '../../audio/audio'
 import { emitPuff } from './Weather'
 import { useStory } from '../../state/story'
 import { useMeta } from '../../state/meta'
 import { leadTurn } from '../../utils/headTurn'
-import { SCHOOL_FIELD, VEHICLES, airborne, collides, groundY, zoneAt } from '../../state/world'
+import { SCHOOL_FIELD, VEHICLES, airborne, collides, rideY, surfaceY, zoneAt } from '../../state/world'
 import { Minifig, SpeechBubble, type MinifigAnim } from './NPCs'
 import { TrashShape } from './TrashItems'
 import { VehicleMesh } from './Vehicles'
@@ -51,6 +51,8 @@ export function Player() {
   const fxT = useRef(0)
   const stepFx = useRef(0)
   const veh = useRef<Group>(null)
+  const standY = useRef(surfaceY(player.x, player.z))
+  const phone = useRef<Group>(null)
   const vehicle = useRef(player.vehicle)
   const [, setV] = useState(0)
   const [bandana, setBandana] = useState<'red' | 'blue' | null>(null)
@@ -232,6 +234,12 @@ export function Player() {
       }
     }
 
+    // face the person you are talking to
+    if (conversation.mode === 'talk' && !busy && !player.vehicle) {
+      turnTo(conversation.x, conversation.z, 8)
+      turn.current.desired = player.heading
+    }
+    if (phone.current) phone.current.visible = conversation.mode === 'phone'
     // while chatting, face the other person
     if (s.chatWith && !busy) {
       const o = npcPositions.get(s.chatWith) ?? remotePlayers.get(s.chatWith)
@@ -240,7 +248,7 @@ export function Player() {
         if (view.mode !== 'iso') view.yaw = player.heading
       }
     }
-    anim.current.talk = !!s.bubbles['you']
+    anim.current.talk = !!s.bubbles['you'] || conversation.mode === 'phone'
     const speedTarget = player.vehicle ? Math.min(1.2, Math.abs(player.vspeed) / 6) : player.moving ? (player.running ? 1.6 : 1) : 0
     anim.current.speed += (speedTarget - anim.current.speed) * Math.min(1, dt * 10)
     anim.current.armsUp = !!s.carrying && !player.vehicle
@@ -295,7 +303,9 @@ export function Player() {
     anim.current.jumpVy = isGrounded.current ? 0 : jumpVy.current
 
     airborne.h = player.vehicle ? 0 : jumpY.current
-    const gy = groundY(player.x, player.z)
+    // stand on the real surface: both wheels when riding. Rise at once (never sink), settle gently going down
+    const floor = player.vehicle ? rideY(player.x, player.z, player.heading) : surfaceY(player.x, player.z)
+    standY.current = floor > standY.current ? floor : standY.current + (floor - standY.current) * Math.min(1, dt * 14)
     const seat = player.vehicle === 'bike' ? 0.34 : player.vehicle === 'scooter' ? 0.08 : player.vehicle === 'board' ? 0.05 : 0
     const roadBump = 0
 
@@ -304,12 +314,15 @@ export function Player() {
     const curBandana = onPitch ? (player.z < -3.2 ? 'red' : 'blue') : null
     if (curBandana !== bandana) setBandana(curBandana)
 
-    g.position.set(player.x, gy + 0.06 + jumpY.current + (player.vehicle ? roadBump : 0), player.z)
+    g.position.set(player.x, standY.current + jumpY.current + (player.vehicle ? roadBump : 0), player.z)
     g.rotation.y = player.heading
 
     if (veh.current) {
       veh.current.rotation.z = lean.current
       veh.current.rotation.x = pitch.current
+      // tipping or leaning must not push a wheel through the floor
+      const halfWidth = player.vehicle === 'bike' ? 0.03 : 0.16
+      veh.current.position.y = Math.abs(Math.sin(pitch.current)) * 0.62 + Math.abs(Math.sin(lean.current)) * halfWidth
     }
 
     g.children[0].position.y = seat
@@ -348,7 +361,8 @@ export function Player() {
       }
       stepFx.current -= dt
     }
-    g.visible = true
+    // out of the way while a puzzle is being played
+    g.visible = !focus.active
 
     // footsteps + dust / splashes
     if (player.moving) {
@@ -410,6 +424,17 @@ export function Player() {
           <TrashShape type={carriedType} />
         </group>
       )}
+      {/* the phone, held to the ear during a call */}
+      <group ref={phone} position={[0.34, 1.5, 0.08]} rotation={[0, -0.3, -0.35]} visible={false}>
+        <mesh>
+          <boxGeometry args={[0.07, 0.34, 0.18]} />
+          <meshStandardMaterial color="#0f172a" metalness={0.5} roughness={0.35} />
+        </mesh>
+        <mesh position={[0.037, 0.01, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <planeGeometry args={[0.14, 0.26]} />
+          <meshBasicMaterial color="#38bdf8" toneMapped={false} />
+        </mesh>
+      </group>
       <SpeechBubble id="you" y={2.45} />
     </group>
   )

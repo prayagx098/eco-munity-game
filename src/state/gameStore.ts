@@ -14,10 +14,10 @@ import {
   type TaskKind,
   type TrashType,
 } from './gameData'
-import { BIN_SLOTS, HEAPS, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
+import { BIN_SLOTS, HEAPS, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, GUIDES, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
 import { isGrown, makeRoomForTrees } from './forest'
 import { useMeta } from './meta'
-import { act, ball, binSparkleState, companionPos, dress, duckFeeds, emitBurst, fetchStick, lastBellRing, npcPositions, player, remotePlayers, wobbleBinState } from './sceneRegistry'
+import { conversation, act, ball, binSparkleState, companionPos, dress, duckFeeds, emitBurst, fetchStick, lastBellRing, npcPositions, player, remotePlayers, wobbleBinState } from './sceneRegistry'
 import { haptic } from '../utils/haptics'
 import { filterMessage, isKind } from './chatBot'
 import { bridge } from './netBridge'
@@ -25,6 +25,7 @@ import { sfx, type SfxName } from '../audio/audio'
 import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet, type Cat, type Wallet } from './shop'
 import { PROJECT_BY_ID, type Program } from './projects'
 import { SITES, storySite } from './storySites'
+import { guideGate } from './guideGate'
 import { PROJECT_COINS, QUIZ_COIN, initEarning } from './earn'
 import { GOOD_BY_ID, READ_FACTS, pickMaterials, usedSlots } from './goods'
 
@@ -761,10 +762,16 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
     })
 
     // 5. The story puzzle the current chapter is waiting for
+    for (const guide of GUIDES) {
+      if (!guideGate.present(guide.id)) continue
+      const waiting = storySite.meet?.includes(guide.id)
+      add(dist(guide.x, guide.z) * (waiting ? 0.35 : 0.9), 2.4 * (waiting ? 0.35 : 0.9), { kind: 'puzzle', targetId: guide.id, label: waiting ? `Talk to ${guide.name} (story)` : `Ask ${guide.name} for advice`, emoji: waiting ? '❗' : '💬', x: guide.x, z: guide.z })
+    }
     if (storySite.key) {
       const site = SITES[storySite.key]
       // the plaza puzzle has a wide reach, so let nearer jobs win there
-      add(dist(site.x, site.z), site.range, { kind: 'puzzle', targetId: storySite.key, label: storySite.locked ? `${site.label} (locked)` : site.label, emoji: storySite.locked ? '🔒' : site.emoji, x: site.x, z: site.z })
+      // the story comes before optional things nearby (such as petting a puppy); a job right at your feet still wins
+      add(dist(site.x, site.z) * 0.35, site.range * 0.35, { kind: 'puzzle', targetId: storySite.key, label: storySite.locked ? `${site.label} (locked)` : site.label, emoji: storySite.locked ? '🔒' : site.emoji, x: site.x, z: site.z })
     }
     // villagers only wave hello (see NPCs.tsx); the story characters below can still be talked to
   }
@@ -1611,6 +1618,8 @@ export const useGame = create<GameState>()((set, get) => {
           const pool = s.happiness < 35 ? VILLAGER_LINES.sad : (stat && VILLAGER_LINES[stat.id]) || VILLAGER_LINES.default
           get().say(n.targetId, rand(pool))
           sfx('chat')
+          // the camera leans in while a neighbour is talking
+          if (!conversation.story) Object.assign(conversation, { mode: 'talk', x: n.x, z: n.z, speaker: n.targetId, until: performance.now() + 4200 })
           if (!s.talkedTo.includes(n.targetId)) {
             set({ talkedTo: [...s.talkedTo, n.targetId] })
             get().dispatch({ kind: 'talked' })
@@ -1640,7 +1649,7 @@ export const useGame = create<GameState>()((set, get) => {
           get().startQuizBowl()
           return
         case 'puzzle':
-          if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('eco-puzzle'))
+          if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('eco-puzzle', { detail: { id: n.targetId } }))
           return
       }
     },
