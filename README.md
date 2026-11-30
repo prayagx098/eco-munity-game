@@ -80,6 +80,23 @@ On tablets an on-screen D-pad and action buttons appear, and you can pinch to zo
 | ⚽ CYBERSQUARE school football | The school behind Maple Street has one gate in its north wall and a walkway around a big pitch. Walk into the ball to dribble it or press E to kick, and score between the posts. The ball can be taken out of the gate |
 | 🐶 The town dog | Walk up and press E to make friends; then it follows you |
 
+## 🎮 Two game modes
+
+After signing in, choose a mode. **🏠 Menu** at the top of the screen returns to this choice.
+
+| | 📓 Campaign | 🌍 Multiplayer |
+| --- | --- | --- |
+| Players | One | Many, in a room |
+| Story, puzzles, phone calls, journal | ✓ | – |
+| Chat, voice, gifts, shared eco jobs | – | ✓ |
+| Ancient Valley | Opens at level 7 | Open to explore; mystery machines do not work |
+| Network | Never joins a room (only saves your progress) | Joins the chosen room |
+
+In Multiplayer you can **create a room** (you get a 6-letter code), **join with a code** or enter the open
+**Town Square**. Tap the room code in the game to copy an invite link (`?room=code`).
+
+In the Campaign the town starts fresh each visit; your story, coins, items and badges are saved.
+
 ## 📜 Story: The Lost Chronicles of Thorne
 
 Sixteen levels in three acts, following Professor Thorne to the Sunken Sanctuary.
@@ -89,7 +106,6 @@ Sixteen levels in three acts, following Professor Thorne to the Sunken Sanctuary
 - **Puzzles:** tap the pieces in the world, or use the panel buttons (keys 1–9, **R** resets, **Enter** pulls a lock).
   Hints unlock after wrong tries, many moves or a little while.
 - **Help:** Mr. Kabir gives advice at the Centre at any time.
-- **Multiplayer:** story progress, puzzles and calls belong to each player; the town and eco job scores are shared.
 
 | Edit | File |
 | --- | --- |

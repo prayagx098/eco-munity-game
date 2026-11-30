@@ -2,7 +2,8 @@ import { useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Block, Sign3D } from './primitives'
-import { GATE_LEVEL, useStory } from '../../state/story'
+import { useStory, valleyOpen } from '../../state/story'
+import { useMode } from '../../state/mode'
 import { SITES, storySite, type PuzzleKey } from '../../state/storySites'
 import { groundY } from '../../state/world'
 import { focus } from '../../state/sceneRegistry'
@@ -349,7 +350,8 @@ function Mist() {
 
 /** The arch bridge waits raised on its far hinge, and lowers once the Monolith is solved */
 function ArchBridge() {
-  const down = useStory((s) => s.puzzles.gate || s.completed.includes(GATE_LEVEL))
+  const mode = useMode((s) => s.mode)
+  const down = useStory((s) => valleyOpen(s, mode))
   const deck = useRef<THREE.Group>(null)
   const flames = useRef<(THREE.Mesh | null)[]>([])
   useGlide(down, 0.24, (k, t) => {

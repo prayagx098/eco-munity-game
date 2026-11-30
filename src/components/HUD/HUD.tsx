@@ -9,6 +9,8 @@ import { Toasts } from './Toasts'
 import { IncomingCall, StoryBook, StoryDialog, StoryTracker } from './Story'
 import { CinematicOverlay } from './CinematicOverlay'
 import { PuzzlePanel } from './PuzzlePanel'
+import { ModeChip } from './ModeChip'
+import { useMode } from '../../state/mode'
 import { useStory } from '../../state/story'
 import { HelpPopup } from './HelpCard'
 import { ChatPanel } from './ChatPanel'
@@ -36,6 +38,7 @@ export function HUD() {
   const togglePause = useGame((s) => s.togglePause)
   // while a puzzle is being played only the puzzle and the story are on screen
   const puzzling = useStory((s) => !!s.openPuzzle)
+  const online = useMode((s) => s.mode === 'multiplayer')
   if (!playing) return null
 
   return (
@@ -44,13 +47,14 @@ export function HUD() {
       {/* Top-left: profile + stats */}
       <div className="pointer-events-auto absolute top-2 sm:top-3 left-2 sm:left-3 flex flex-col gap-1.5 sm:gap-2 z-20">
         <StatsBar />
-        <StoryTracker />
+        {!online && <StoryTracker />}
         <Captions />
       </div>
 
       {/* Top-centre: time, online, zone name and feedback */}
       <div className="pointer-events-none absolute top-2 sm:top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 sm:gap-2 z-10">
         <StatusPill />
+        <ModeChip />
         <ZoneBanner />
         <CompassArrow />
       </div>
@@ -70,7 +74,7 @@ export function HUD() {
 
       {/* Bottom-right: chat (elevated on touch to avoid joystick overlap) */}
       <div className="absolute right-3 bottom-24 sm:bottom-3 z-30 flex items-end gap-3">
-        <ChatPanel />
+        {online && <ChatPanel />}
       </div>
 
       {/* Bottom-centre: what you can do */}
@@ -84,12 +88,16 @@ export function HUD() {
       </div>
 
       <TaskPopup />
-      <VoiceBar />
+      {online && <VoiceBar />}
       <CinematicOverlay />
-      <StoryBook />
-      <PuzzlePanel />
-      <IncomingCall />
-      <StoryDialog />
+      {!online && (
+        <>
+          <StoryBook />
+          <PuzzlePanel />
+          <IncomingCall />
+          <StoryDialog />
+        </>
+      )}
       <Suspense fallback={null}>
       <ShopModal />
       <GoodsModal />

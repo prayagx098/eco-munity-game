@@ -13,13 +13,17 @@ import { useAudio } from './hooks/useAudio'
 import { useGame } from './state/gameStore'
 import { PRESETS, useSettings } from './state/settings'
 import { startNet } from './net/net'
+import { useMode } from './state/mode'
 import { setupAutoFullscreen } from './utils/fullscreen'
 
 const BadgesPanel = lazy(() => import('./components/Modals/BadgesPanel').then((m) => ({ default: m.BadgesPanel })))
 const ProgressPanel = lazy(() => import('./components/Modals/ProgressPanel').then((m) => ({ default: m.ProgressPanel })))
 const RoundCompleteModal = lazy(() => import('./components/Modals/RoundCompleteModal').then((m) => ({ default: m.RoundCompleteModal })))
 
-startNet()
+// the network starts only if the player chooses Multiplayer; the Campaign never connects to anybody
+useMode.subscribe((s, p) => {
+  if (s.mode === 'multiplayer' && p.mode !== 'multiplayer') startNet()
+})
 setupAutoFullscreen()
 
 export default function App() {

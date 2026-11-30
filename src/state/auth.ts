@@ -59,6 +59,15 @@ export const guestPid = (() => {
   }
 })()
 
+const GUEST_KEY = 'eco-munity-guest'
+const wasGuest = () => {
+  try {
+    return sessionStorage.getItem(GUEST_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 const readToken = () => {
   try {
     return localStorage.getItem(TOKEN_KEY)
@@ -137,7 +146,7 @@ async function authCall(path: 'register' | 'login', body: Record<string, unknown
 }
 
 export const useAuth = create<AuthState>()((set) => ({
-  status: readToken() ? 'checking' : 'out',
+  status: readToken() ? 'checking' : wasGuest() ? 'guest' : 'out',
   user: null,
   token: readToken(),
   error: takeNotice(),
@@ -161,7 +170,14 @@ export const useAuth = create<AuthState>()((set) => ({
     set({ status: 'out', user: null, token: null })
     window.location.reload() // start from a clean, logged-out game
   },
-  playAsGuest: () => set({ status: 'guest', user: null, token: null, error: null }),
+  playAsGuest: () => {
+    try {
+      sessionStorage.setItem(GUEST_KEY, '1')
+    } catch {
+      /* ignore */
+    }
+    set({ status: 'guest', user: null, token: null, error: null })
+  },
   changePassword: async (oldPassword, newPassword) => {
     try {
       const r = await api('/api/me/password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) })

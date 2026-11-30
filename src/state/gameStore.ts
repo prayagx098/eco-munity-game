@@ -25,6 +25,7 @@ import { sfx, type SfxName } from '../audio/audio'
 import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet, type Cat, type Wallet } from './shop'
 import { PROJECT_BY_ID, type Program } from './projects'
 import { SITES, storySite } from './storySites'
+import { isMultiplayer } from './mode'
 import { guideGate } from './guideGate'
 import { PROJECT_COINS, QUIZ_COIN, initEarning } from './earn'
 import { GOOD_BY_ID, READ_FACTS, pickMaterials, usedSlots } from './goods'
@@ -835,6 +836,7 @@ export const useGame = create<GameState>()((set, get) => {
         ;[0, 1].forEach(() => get().spawnTrash(...randomPondSpot(), true))
       }
       const others = Object.keys(get().remotes).length
+      if (isMultiplayer()) get().pushToast({ kind: 'info', emoji: '🗺️', title: 'The Ancient Valley is open', text: 'Explore the mystery places. Their machines only work in the Campaign.' })
       get().pushToast({
         kind: 'info',
         emoji: '👋',

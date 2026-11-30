@@ -841,6 +841,14 @@ const PROP_RECTS: Rect[] = [
   // "road closed" barriers
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, -WORLD_HALF + 1.3, -WORLD_HALF + 1.5),
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, WORLD_HALF - 1.5, WORLD_HALF - 1.3),
+  // the cross roads also end in barriers
+  ...ROADS_EW.flatMap((r) => [thin(-WORLD_HALF + 1.3, -WORLD_HALF + 1.5, r.z - ROAD_W / 2, r.z + ROAD_W / 2), thin(WORLD_HALF - 1.5, WORLD_HALF - 1.3, r.z - ROAD_W / 2, r.z + ROAD_W / 2)]),
+]
+/**
+ * Too tall or too wide to hop over: walls, rocks, ruins and the great gorge. These must never go in PROP_RECTS,
+ * which lists the fences and hedges a jump can clear.
+ */
+const SOLID_RECTS: Rect[] = [
   // the rocks of the sea cave on Sunset Beach, and the gear wall in the Hall of Gears
   { x0: 46, x1: 48.5, z0: 20, z1: 27.1 },
   { x0: -26.4, x1: -17.4, z0: 103.2, z1: 104.2 },
@@ -852,10 +860,9 @@ const PROP_RECTS: Rect[] = [
   // canyon chasm on both sides of the arch bridge
   { x0: WORLD_MIN_X, x1: -3.6, z0: 83.5, z1: 91 },
   { x0: 3.6, x1: WORLD_MAX_X, z0: 83.5, z1: 91 },
-  // the cross roads also end in barriers
-  ...ROADS_EW.flatMap((r) => [thin(-WORLD_HALF + 1.3, -WORLD_HALF + 1.5, r.z - ROAD_W / 2, r.z + ROAD_W / 2), thin(WORLD_HALF - 1.5, WORLD_HALF - 1.3, r.z - ROAD_W / 2, r.z + ROAD_W / 2)]),
 ]
 OBSTACLE_RECTS.push(...PROP_RECTS)
+OBSTACLE_RECTS.push(...SOLID_RECTS)
 /** Height of the player's feet above the ground (set by Player while jumping) so low obstacles can be hopped over */
 export const airborne = { h: 0 }
 /** Obstacle heights for things low enough to jump over (everything else is too tall) */

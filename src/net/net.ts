@@ -12,6 +12,7 @@
  */
 import { airborne, type VehicleKind } from '../state/world'
 import { bridge, type Msg } from '../state/netBridge'
+import { useMode } from '../state/mode'
 import { useGame, type Action, type Profile, type RemoteEvent, type WorldSnapshot } from '../state/gameStore'
 import { act, ballNet, carNet, carState, companionPos, duckFeeds, emitBurst, hostNpcs, lastBellRing, player, remotePlayers } from '../state/sceneRegistry'
 import { sfx } from '../audio/audio'
@@ -31,7 +32,8 @@ const CHANNEL = 'eco-munity-v2'
 const PEER_TIMEOUT = 6000
 
 const peers = new Map<string, Peer>()
-const joinedAt = Date.now()
+/** when this player entered the room (the longest-standing player runs the shared town) */
+let joinedAt = Date.now()
 let synced = false
 let channel: BroadcastChannel | null = null
 let ws: WebSocket | null = null
@@ -146,11 +148,7 @@ function initWebSocket(rawUrl: string) {
   try {
     const fullUrl = resolveWsUrl(rawUrl)
     const urlObj = new URL(fullUrl)
-    const params = new URLSearchParams(window.location.search)
-    const room = params.get('room') || 'default'
-    if (!urlObj.searchParams.has('room')) {
-      urlObj.searchParams.set('room', room)
-    }
+    urlObj.searchParams.set('room', useMode.getState().room)
 
     // 1. Immediately fire HTTP probe to wake up sleeping Render container
     probeHttpWakeup(rawUrl)
@@ -442,14 +440,20 @@ function handle(m: Record<string, unknown>) {
   syncRemotes()
 }
 
+let started = false
+
+/** join the chosen room. Only Multiplayer calls this, and only once: leaving a room reloads the page */
 export function startNet() {
+  if (started) return
+  started = true
+  joinedAt = Date.now()
   const wsTarget = getWsUrl()
   if (wsTarget && !ws) {
     initWebSocket(wsTarget)
   }
 
   if (!channel && typeof BroadcastChannel !== 'undefined') {
-    channel = new BroadcastChannel(CHANNEL)
+    channel = new BroadcastChannel(`${CHANNEL}:${useMode.getState().room}`)
     channel.onmessage = (ev) => {
       if (!wsConnected) handle(ev.data)
     }
@@ -475,6 +479,8 @@ export function startNet() {
       elect()
       announce('hb')
     }
+    // by now anyone already in the room has answered, so the player can step in without resetting their town
+    useMode.setState({ netReady: true })
   }, 1200)
 
   setInterval(() => {

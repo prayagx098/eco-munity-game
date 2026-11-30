@@ -5,6 +5,7 @@ import { cinematic, keys, view } from '../state/sceneRegistry'
 import { useView } from '../state/viewMode'
 import { useUI } from '../state/ui'
 import { useStory } from '../state/story'
+import { isCampaign } from '../state/mode'
 import { toggleFullscreen } from '../utils/fullscreen'
 
 const MOVE_KEYS: Record<string, string> = {
@@ -71,7 +72,7 @@ export function useKeyboard() {
           useMeta.getState().setPanel(useMeta.getState().panel ? null : 'missions')
           break
         case 'KeyJ':
-          useStory.getState().setBook()
+          if (isCampaign()) useStory.getState().setBook()
           break
         case 'KeyQ':
           s.dropCarried()

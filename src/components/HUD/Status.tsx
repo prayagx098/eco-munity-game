@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useGame, clockLabel, dayPhase, isNight, getTownEcoStatus } from '../../state/gameStore'
 import { useUI } from '../../state/ui'
 import { useStory } from '../../state/story'
+import { useMode } from '../../state/mode'
 import { useMeta } from '../../state/meta'
 import { useVoice } from '../../net/voice'
 import { useView, VIEW_LABELS } from '../../state/viewMode'
@@ -16,6 +17,7 @@ export function StatusPill() {
   const windy = useGame((s) => s.weather.wind > 0.55)
   const online = useGame((s) => Object.keys(s.remotes).length + 1)
   const netStatus = useGame((s) => s.netStatus)
+  const multiplayer = useMode((s) => s.mode === 'multiplayer')
   const stats = useGame((s) => s.stats)
   const townEco = getTownEcoStatus(stats)
   const companion = useGame((s) => s.companion)
@@ -29,6 +31,7 @@ export function StatusPill() {
         <span className="tabular-nums">{clockLabel(clock)}</span>
         {windy && <span className="hidden sm:inline text-white/60">· windy</span>}
       </div>
+      {multiplayer && (
       <div
         className="flex items-center gap-1.5 px-2 sm:px-3"
         title={
@@ -53,6 +56,7 @@ export function StatusPill() {
           {netStatus === 'waking' ? 'waking...' : 'online'}
         </span>
       </div>
+      )}
       <div className="flex items-center gap-1.5 px-2 sm:px-2.5" title={`Town Evolution: ${townEco.label}`}>
         <span className="text-xs leading-none">{townEco.tier === 3 ? '🌟' : townEco.tier === 2 ? '🌿' : '🌱'}</span>
         <span className="hidden sm:inline font-bold" style={{ color: townEco.color }}>
@@ -122,14 +126,15 @@ export function Dock({ onSettings, settingsOpen }: { onSettings: () => void; set
   const setPanel = useMeta((m) => m.setPanel)
   const claimable = useMeta((m) => m.missions.filter((x) => !x.claimed && x.got >= x.n).length)
   const open = useMeta((m) => m.missions.filter((x) => !x.claimed).length)
+  const multiplayer = useMode((s) => s.mode === 'multiplayer')
   const voiceOn = useVoice((v) => v.enabled)
   const voiceBusy = useVoice((v) => v.busy)
   return (
     <div className="glass pointer-events-auto grid grid-cols-4 gap-0.5 p-0.5 sm:p-1 sm:flex sm:items-center sm:gap-0.5 shadow-lg">
       <DockButton icon="tasks" label="Tasks (T)" onClick={() => setTasks()} active={tasksOpen} badge={`${done}/${tasks.length}`} />
-      <DockButton icon="book" label="Story book (J)" onClick={() => setBook()} active={bookOpen} badge={`${sparks}/16`} />
+      {!multiplayer && <DockButton icon="book" label="Story book (J)" onClick={() => setBook()} active={bookOpen} badge={`${sparks}/16`} />}
       <DockButton icon="target" label="Daily missions, home & trees (P)" onClick={() => setPanel(panel ? null : 'missions')} active={!!panel} badge={claimable > 0 ? `${claimable}✓` : open || undefined} />
-      <DockButton icon="mic" label={voiceOn ? 'Leave voice chat' : 'Join voice chat (hold G to talk)'} onClick={() => (voiceOn ? useVoice.getState().leave() : void useVoice.getState().join())} active={voiceOn || voiceBusy} badge={voiceOn ? '●' : undefined} />
+      {multiplayer && <DockButton icon="mic" label={voiceOn ? 'Leave voice chat' : 'Join voice chat (hold G to talk)'} onClick={() => (voiceOn ? useVoice.getState().leave() : void useVoice.getState().join())} active={voiceOn || voiceBusy} badge={voiceOn ? '●' : undefined} />}
       <DockButton icon="bag" label="Backpack (I)" onClick={() => setInv()} active={invOpen} badge={coins} />
       <DockButton icon="award" label="Badges (B)" onClick={() => toggleBadges(true)} badge={badges || undefined} />
       <DockButton icon="camera" label={`Camera: ${VIEW_LABELS[mode].name} (V)`} onClick={cycle} />

@@ -8,6 +8,7 @@ import { PUZZLE_KEYS, SITES, storySite, type PuzzleKey } from './storySites'
 import { PUZZLES, isSolved, move, needsCheck, startState } from './puzzles'
 import { CHAPTERS, EPILOGUE, PROLOGUE, type Chapter, type Line, type Obj, type Page } from './levels'
 import { useSettings } from './settings'
+import { isCampaign, useMode } from './mode'
 import { guideGate } from './guideGate'
 import { sfx } from '../audio/audio'
 
@@ -226,6 +227,7 @@ export const useStory = create<StoryState>()((set, get) => ({
     set({ ...DEFAULTS })
   },
   open: (key) => {
+    if (!isCampaign()) return
     const site = SITES[key]
     focus.active = true
     focus.x = site.x
@@ -382,7 +384,8 @@ async function loadRemote(myGen: number) {
 let lastKey = ''
 function syncWithAuth() {
   const a = useAuth.getState()
-  const key = a.status === 'in' ? `in:${a.user?.id}` : a.status === 'guest' ? 'guest' : 'none'
+  // the story is only loaded (and saved) in the Campaign, so Multiplayer can never change it
+  const key = !isCampaign() ? 'none' : a.status === 'in' ? `in:${a.user?.id}` : a.status === 'guest' ? 'guest' : 'none'
   if (key === lastKey) return
   lastKey = key
   gen++
@@ -393,6 +396,10 @@ function syncWithAuth() {
 }
 if (typeof window !== 'undefined') {
   useAuth.subscribe(syncWithAuth)
+  useMode.subscribe(() => {
+    syncWithAuth()
+    tick()
+  })
   syncWithAuth()
 }
 
@@ -510,6 +517,10 @@ function blockerFor(ch: Chapter, key: PuzzleKey): string | null {
 
 export const GATE_LEVEL = 'a07_gate'
 
+/** the bridge into the valley is down: always in Multiplayer, and in the Campaign once its gate is solved */
+export const valleyOpen = (st: { puzzles: PuzzleState; completed: string[] }, mode = useMode.getState().mode) =>
+  mode === 'multiplayer' || st.puzzles.gate || st.completed.includes(GATE_LEVEL)
+
 /** tell the world what the story is waiting for, and keep the valley shut until its gate is solved */
 function syncWorld() {
   const st = useStory.getState()
@@ -532,7 +543,7 @@ function syncWorld() {
   if (storySite.meet) beacon = { x: (GUIDES[0].x + GUIDES[1].x) / 2, z: ARCHAEOLOGY.z0 + 3.6 }
   storySite.beacon = beacon
 
-  const open = st.puzzles.gate || st.completed.includes(GATE_LEVEL)
+  const open = valleyOpen(st)
   // only raise the barrier while the player is on the town side, so nobody gets trapped in the valley
   const shut = !open && player.z < GATE_BARRIER_Z - 1.2
   GATE_BARRIER.forEach((c, i) => {
@@ -651,4 +662,5 @@ function usePuzzleSite(e: Event) {
   useStory.getState().open(key)
 }
 if (typeof window !== 'undefined') window.addEventListener('eco-puzzle', usePuzzleSite)
-guideGate.present = (id) => guideAtCentre(id, useStory.getState())
+// the people at the Centre only have something to say in the Campaign
+guideGate.present = (id) => isCampaign() && guideAtCentre(id, useStory.getState())
