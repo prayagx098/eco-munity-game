@@ -1,7 +1,7 @@
 import { useMeta } from '../state/meta'
 import { useEffect } from 'react'
 import { useGame } from '../state/gameStore'
-import { keys, view } from '../state/sceneRegistry'
+import { cinematic, keys, view } from '../state/sceneRegistry'
 import { useView } from '../state/viewMode'
 import { useUI } from '../state/ui'
 import { useStory } from '../state/story'
@@ -36,7 +36,8 @@ export function useKeyboard() {
     const down = (e: KeyboardEvent) => {
       const s = useGame.getState()
       if (e.code === 'Escape') {
-        if (useMeta.getState().panel) useMeta.getState().setPanel(null)
+        if (useStory.getState().openPuzzle) useStory.getState().closePuzzle()
+        else if (useMeta.getState().panel) useMeta.getState().setPanel(null)
         else if (s.shopOpen) s.setShop(false)
         else if (s.goodsCounter) s.setGoodsCounter(0)
         else if (s.invOpen) s.setInv(false)
@@ -52,7 +53,8 @@ export function useKeyboard() {
         ;(document.activeElement as HTMLElement | null)?.blur?.()
         return
       }
-      if (typingInField(e) || s.screen !== 'playing') return
+      // while a puzzle window or a story close-up is showing, game keys do nothing
+      if (typingInField(e) || s.screen !== 'playing' || useStory.getState().openPuzzle || cinematic.active) return
       const move = MOVE_KEYS[e.code]
       if (move) {
         keys.add(move)

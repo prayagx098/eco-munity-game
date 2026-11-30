@@ -22,10 +22,8 @@ export const ECO_JOBS: EcoJob[] = [
   { id: 'compost', label: 'Turn compost heaps (2)', emoji: '🪱', stats: ['turned'], target: 2, coins: 8 },
 ]
 
-export const DAILY_BONUS = 15
 /** coins per correctly sorted item - uncapped continuous earning */
 export const SORT_COIN = 1
-export const SORT_COIN_CAP = 999999
 export const QUIZ_COIN = 4
 export const QUIZ_CAP = 999999
 /** first time a project is built: coins by level */
@@ -76,9 +74,11 @@ export function initEarning(store: Store) {
       const updated = current + add
       if (updated >= job.target) {
         // Award bounty and cycle to next loop
-        pay += job.coins
+        // a big jump can finish the same bounty more than once
+        const times = Math.floor(updated / job.target)
+        pay += job.coins * times
         daily.prog[job.id] = updated % job.target
-        notes.push(`${job.emoji} ${job.label}`)
+        notes.push(`${job.emoji} ${job.label} +${job.coins * times} 🪙`)
       } else {
         daily.prog[job.id] = updated
       }
@@ -88,7 +88,7 @@ export function initEarning(store: Store) {
     const wallet = { ...st.wallet, daily, coins: st.wallet.coins + pay }
     saveWallet(wallet)
     store.setState({ wallet })
-    if (notes.length) st.addCoins(0, `${notes.join(' · ')} · Eco bounty completed! +coins`, false)
+    if (notes.length) st.addCoins(0, notes.join(' · '), false)
   })
 }
 

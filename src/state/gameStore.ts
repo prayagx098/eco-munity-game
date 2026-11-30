@@ -14,7 +14,7 @@ import {
   type TaskKind,
   type TrashType,
 } from './gameData'
-import { BIN_SLOTS, HEAPS, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, ZONES, collides, distToRect, offPath } from './world'
+import { BIN_SLOTS, HEAPS, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
 import { isGrown, makeRoomForTrees } from './forest'
 import { useMeta } from './meta'
 import { act, ball, binSparkleState, companionPos, dress, duckFeeds, emitBurst, fetchStick, lastBellRing, npcPositions, player, remotePlayers, wobbleBinState } from './sceneRegistry'
@@ -24,6 +24,7 @@ import { bridge } from './netBridge'
 import { sfx, type SfxName } from '../audio/audio'
 import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet, type Cat, type Wallet } from './shop'
 import { PROJECT_BY_ID, type Program } from './projects'
+import { SITES, storySite } from './storySites'
 import { PROJECT_COINS, QUIZ_CAP, QUIZ_COIN, dailyOf, initEarning } from './earn'
 import { GOOD_BY_ID, READ_FACTS, pickMaterials, usedSlots } from './goods'
 
@@ -122,7 +123,7 @@ export interface Weather {
   storm: boolean
 }
 
-export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle-desk' | 'puzzle-meridian' | 'puzzle-sentinel' | 'puzzle-sluice' | 'puzzle-mirror' | 'puzzle-gate' | 'puzzle-gears' | 'puzzle-solarium'
+export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle'
 
 export interface FootballMatch {
   red: number
@@ -395,7 +396,7 @@ const BADGE_RULES: Record<string, (s: GameState) => boolean> = {
   shopper: (s) => s.wallet.owned.length >= 3,
   'kind-heart': (s) => s.stats.kindWords >= 3,
   'team-player': (s) => s.chattedWith.length >= 1,
-  explorer: (s) => s.visitedZones.length >= ZONES.length,
+  explorer: (s) => s.visitedZones.filter((z) => !VALLEY_ZONES.includes(z)).length >= ZONES.length - VALLEY_ZONES.length,
   'pet-friend': (s) => s.companion !== null,
   'striker': (s) => ((s.footballMatch?.red ?? 0) + (s.footballMatch?.blue ?? 0) >= 1),
   'quiz-master': (s) => ((s.quizBowl?.score ?? 0) >= 5),
@@ -759,15 +760,12 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
       z: bowlPos[1],
     })
 
-    // 5. Thorne's Archeological Mystery Puzzles & Relics
-    add(dist(-3, -21), 2.8, { kind: 'puzzle-desk', targetId: 'desk', label: "Inspect Thorne's Study Desk", emoji: '📜', x: -3, z: -21 })
-    add(dist(0, 0), 3.2, { kind: 'puzzle-meridian', targetId: 'meridian', label: 'Rotate Guardian Pillars / Align Meridian', emoji: '☀️', x: 0, z: 0 })
-    add(dist(42, -44), 2.8, { kind: 'puzzle-sentinel', targetId: 'sentinel', label: 'Open Sentinel Stone Chest', emoji: '🌲', x: 42, z: -44 })
-    add(dist(24.5, -26), 2.8, { kind: 'puzzle-sluice', targetId: 'sluice', label: 'Pull Aqueduct Sluice Lever', emoji: '🗝️', x: 24.5, z: -26 })
-    add(dist(54, 20), 2.8, { kind: 'puzzle-mirror', targetId: 'mirror', label: 'Adjust Sea Cave Sun Mirror', emoji: '🪨', x: 54, z: 20 })
-    add(dist(0, 81.5), 3.2, { kind: 'puzzle-gate', targetId: 'gate', label: 'Insert Glyph Tablet into Gate Monolith', emoji: '⛰️', x: 0, z: 81.5 })
-    add(dist(-24, 108), 3.5, { kind: 'puzzle-gears', targetId: 'gears', label: 'Activate Hydraulic Gears', emoji: '⚙️', x: -24, z: 108 })
-    add(dist(0, 126), 4.2, { kind: 'puzzle-solarium', targetId: 'solarium', label: 'Activate Solarium Core', emoji: '✨', x: 0, z: 126 })
+    // 5. The story puzzle the current chapter is waiting for
+    if (storySite.key) {
+      const site = SITES[storySite.key]
+      // the plaza puzzle has a wide reach, so let nearer jobs win there
+      add(dist(site.x, site.z), site.range, { kind: 'puzzle', targetId: storySite.key, label: storySite.locked ? `${site.label} (locked)` : site.label, emoji: storySite.locked ? '🔒' : site.emoji, x: site.x, z: site.z })
+    }
     // villagers only wave hello (see NPCs.tsx); the story characters below can still be talked to
   }
   if (!options.length) return null
@@ -1317,7 +1315,7 @@ export const useGame = create<GameState>()((set, get) => {
       }
       if (quiet) return
       sfx('coin')
-      get().pushToast({ kind: 'good', emoji: '🪙', title: n > 0 ? `+${n} coins` : 'Daily job done!', text: why })
+      get().pushToast({ kind: 'good', emoji: '🪙', title: n > 0 ? `+${n} coins` : 'Eco bounty complete!', text: why })
     },
     buyItem: (id) => {
       const item = ITEM_BY_ID[id]
@@ -1648,17 +1646,8 @@ export const useGame = create<GameState>()((set, get) => {
         case 'quiz-bowl':
           get().startQuizBowl()
           return
-        case 'puzzle-desk':
-        case 'puzzle-meridian':
-        case 'puzzle-sentinel':
-        case 'puzzle-sluice':
-        case 'puzzle-mirror':
-        case 'puzzle-gate':
-        case 'puzzle-gears':
-        case 'puzzle-solarium':
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('eco-puzzle', { detail: { id: n.targetId } }))
-          }
+        case 'puzzle':
+          if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('eco-puzzle'))
           return
       }
     },

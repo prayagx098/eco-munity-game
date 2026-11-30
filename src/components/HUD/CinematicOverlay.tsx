@@ -36,7 +36,7 @@ export function CinematicOverlay() {
           >
             <div className="flex items-center gap-2 text-amber-300 font-mono text-[11px] uppercase tracking-widest">
               <span className="inline-block w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-              <span>Ancient Discovery</span>
+              <span>Discovery</span>
             </div>
             <button
               onClick={skip}
@@ -56,7 +56,7 @@ export function CinematicOverlay() {
               className="self-center text-center px-6 py-3 rounded-2xl bg-slate-950/70 border border-amber-400/40 shadow-2xl backdrop-blur-sm max-w-lg mx-4"
             >
               <div className="text-[10px] uppercase font-bold tracking-widest text-amber-300">
-                ✦ Artifact Discovered ✦
+                ✦ Puzzle Solved ✦
               </div>
               <h2 className="text-lg sm:text-2xl font-extrabold text-white tracking-wide mt-0.5 drop-shadow">
                 {title}
@@ -78,7 +78,7 @@ export function CinematicOverlay() {
             className="w-full bg-slate-950/85 backdrop-blur-xs flex items-center justify-center"
           >
             <span className="text-[11px] text-white/40 tracking-wider">
-              Prof. Arthur Thorne's Field Expedition
+              The Keeper of the Quiet Spring
             </span>
           </motion.div>
         </div>

@@ -32,7 +32,7 @@ export function StoryTracker() {
         <span className="text-base leading-none">{ch.emoji}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-[9px] font-bold tracking-wide text-amber-300 uppercase">
-            Chapter {chapter + 1}/{CHAPTERS.length} · {completed}/7 Relics
+            Chapter {chapter + 1}/{CHAPTERS.length} · {completed}/{CHAPTERS.length} finds
           </span>
           <span className="block truncate text-xs font-bold text-white">{ch.title}</span>
         </span>
@@ -58,7 +58,7 @@ export function StoryTracker() {
         onClick={() => setBook(true)}
         className="w-full border-t border-white/10 py-1 text-[10px] font-semibold text-amber-200/90 hover:bg-white/10 transition-colors"
       >
-        📜 Open Thorne's Journal
+        📜 Open Thorne's journal (J)
       </button>
     </div>
   )
@@ -189,10 +189,10 @@ export function StoryBook() {
             <div className="mb-2 flex items-center justify-between border-b border-amber-600/30 pb-2">
               <div>
                 <h2 className="text-lg font-bold sm:text-xl text-amber-300 flex items-center gap-2">
-                  <span>📜</span> Prof. Arthur Thorne's Field Journal
+                  <span>📜</span> Thorne's Journal
                 </h2>
                 <div className="text-[11px] font-sans text-stone-400">
-                  {completed.length}/7 Relics recovered ·{' '}
+                  The Keeper of the Quiet Spring · {completed.length}/{CHAPTERS.length} finds ·{' '}
                   {saved === 'offline' ? '⚠️ offline mode' : saved === 'error' ? '⚠️ save error' : saved === 'saving' || saved === 'loading' ? '☁️ saving…' : '☁️ synced'}
                 </div>
               </div>
@@ -228,10 +228,10 @@ export function StoryBook() {
               <div className="mb-2 rounded-xl border-2 border-amber-400 bg-gradient-to-br from-amber-950/80 to-stone-900 p-3 text-center shadow-inner">
                 <div className="text-3xl">🏆</div>
                 <div className="text-sm font-extrabold text-amber-300 tracking-wide uppercase font-sans">
-                  Master Explorer of the Sunken Sanctuary
+                  Keeper of the Quiet Spring
                 </div>
                 <div className="text-xs text-stone-300 mt-0.5">
-                  <b>{name}</b> deciphered all seven ancient relics and reawakened the zero-emission Sanctuary of Thorne!
+                  <b>{name}</b> found the truth about Professor Thorne, woke the Quiet Spring and became its newest keeper.
                 </div>
               </div>
             )}
@@ -259,14 +259,20 @@ export function StoryBook() {
                         <span>
                           Chapter {i + 1}: {c.title}
                         </span>
-                        {done && <span className="text-emerald-400 font-bold text-xs">✓ RECOVERED</span>}
+                        {done && <span className="text-emerald-400 font-bold text-xs">✓ SOLVED</span>}
                       </div>
                       {!locked && (
                         <div className="mt-1 text-[11px] text-stone-300 space-y-0.5">
                           {done ? (
-                            <div className="text-emerald-300/90 font-serif italic">
-                              💡 <b>Ancient Wisdom:</b> {c.fact}
-                            </div>
+                            <>
+                              {/* what this chapter revealed stays readable, so the mystery can be pieced together */}
+                              {c.outro
+                                .filter((l) => l.who === 'thorne')
+                                .map((l) => (
+                                  <div key={l.text} className="font-serif text-amber-100 italic">✒️ “{l.text}”</div>
+                                ))}
+                              <div className="font-serif text-emerald-300/90">💡 <b>Keeper's note:</b> {c.fact}</div>
+                            </>
                           ) : (
                             c.objectives.map((o) => (
                               <div key={o.id} className="flex items-center gap-1">
@@ -288,7 +294,7 @@ export function StoryBook() {
             <div className="mt-2 flex justify-end font-sans">
               {confirm ? (
                 <span className="flex items-center gap-1.5 text-[11px] text-stone-400">
-                  Restart the chronicle from chapter 1?
+                  Restart the story from chapter 1?
                   <button
                     className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white hover:bg-rose-500"
                     onClick={() => {
@@ -310,7 +316,7 @@ export function StoryBook() {
                   className="text-[11px] font-semibold text-stone-500 hover:text-stone-300"
                   onClick={() => setConfirm(true)}
                 >
-                  ↺ Restart chronicle
+                  ↺ Restart story
                 </button>
               )}
             </div>

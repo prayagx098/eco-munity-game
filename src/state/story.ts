@@ -2,16 +2,22 @@ import { makeRoomForTrees } from './forest'
 import { create } from 'zustand'
 import { useGame, type Stats } from './gameStore'
 import { api, guestPid, useAuth } from './auth'
-import { HEAPS, HOUSES, POND, SAPLING_SPOTS, TAPS } from './world'
-import { triggerCinematic } from './sceneRegistry'
+import { GATE_BARRIER, GATE_BARRIER_Z, POND, SAPLING_SPOTS, TAPS, setDynamicObstacle } from './world'
+import { cinematic, player, triggerCinematic } from './sceneRegistry'
+import { SITES, storySite, type PuzzleKey } from './storySites'
+import { PUZZLES } from './puzzles'
+import { useSettings } from './settings'
 import { sfx } from '../audio/audio'
 
 /**
- * THE LOST CHRONICLES OF THORNE: SECRETS OF THE SUNKEN SANCTUARY
+ * THE KEEPER OF THE QUIET SPRING
  *
- * An Uncharted-style mystery adventure driven by environmental clues, hidden mechanisms,
- * ancient archeology, and seamless exploration. Players uncover the field journal of missing
- * explorer Professor Arthur Thorne and unlock the lost zero-emission Sunken Sanctuary.
+ * The mystery: thirty years ago Professor Arthur Thorne walked out of town, and everyone decided he had stolen
+ * the "Heart of the Valley". Now the pond and wells are running low. By following his riddles, the player learns
+ * what he really did: he looked after the spring that feeds the town, and left a trail so that someone who cares,
+ * and does the work, could take over.
+ *
+ * Every chapter has eco jobs first and then a puzzle that has to be worked out (see puzzles.ts).
  */
 
 export interface Line {
@@ -26,21 +32,20 @@ export interface Speaker {
 }
 
 export const SPEAKERS: Record<string, Speaker> = {
-  narrator: { name: 'Field Chronicle', emoji: '📜', color: '#b45309' },
-  thorne: { name: 'Prof. Arthur Thorne', emoji: '🧭', color: '#d97706' },
-  vance: { name: 'Dr. Evelyn Vance', emoji: '🔍', color: '#0284c7' },
-  rao: { name: 'Mrs. Rao', emoji: '👩‍🏫', color: '#a855f7' },
-  joy: { name: 'Farmer Joy', emoji: '👨‍🌾', color: '#16a34a' },
-  ada: { name: 'Ms. Ada', emoji: '👩‍🔬', color: '#0ea5e9' },
-  sam: { name: 'Ranger Sam', emoji: '🧢', color: '#65a30d' },
-  lee: { name: 'Lifeguard Lee', emoji: '🛟', color: '#ef4444' },
+  narrator: { name: 'Storyteller', emoji: '📜', color: '#d97706' },
+  thorne: { name: "Prof. Thorne's note", emoji: '✒️', color: '#f59e0b' },
+  rao: { name: 'Mrs. Rao', emoji: '👩‍🏫', color: '#c084fc' },
+  joy: { name: 'Farmer Joy', emoji: '👨‍🌾', color: '#4ade80' },
+  ada: { name: 'Ms. Ada', emoji: '👩‍🔬', color: '#38bdf8' },
+  sam: { name: 'Ranger Sam', emoji: '🧢', color: '#a3e635' },
+  lee: { name: 'Lifeguard Lee', emoji: '🛟', color: '#f87171' },
 }
 
 export type Obj =
   | { id: string; kind: 'stat'; stat: keyof Stats; n: number; text: string; where?: string }
   | { id: string; kind: 'zone'; zone: string; text: string; where?: string }
   | { id: string; kind: 'delivered'; n: number; text: string; where?: string }
-  | { id: string; kind: 'puzzle'; puzzle: keyof PuzzleState; text: string; where?: string }
+  | { id: string; kind: 'puzzle'; puzzle: PuzzleKey; text: string; where?: string }
 
 export interface Relic {
   name: string
@@ -53,8 +58,6 @@ export interface Chapter {
   title: string
   emoji: string
   relic: Relic
-  /** backwards-compatibility alias for relic */
-  spark: Relic
   intro: Line[]
   objectives: Obj[]
   outro: Line[]
@@ -62,16 +65,7 @@ export interface Chapter {
   reward: number
 }
 
-export interface PuzzleState {
-  deskInspected: boolean
-  meridianSolved: boolean
-  sentinelOpened: boolean
-  sluiceOpened: boolean
-  beachMirrorAligned: boolean
-  canyonGateUnlocked: boolean
-  gearsSolved: boolean
-  solariumCoreActivated: boolean
-}
+export type PuzzleState = Record<PuzzleKey, boolean>
 
 export const initialPuzzleState: PuzzleState = {
   deskInspected: false,
@@ -85,162 +79,161 @@ export const initialPuzzleState: PuzzleState = {
 }
 
 export const PROLOGUE: Line[] = [
-  { who: 'narrator', text: 'Thirty years ago, legendary environmental explorer Professor Arthur Thorne vanished into the mountains searching for the Sunken Sanctuary.' },
-  { who: 'vance', text: 'Hello, {name}! I am Dr. Evelyn Vance from the Archeological Survey. I uncovered whispers of Thorne\'s lost field notes right here in CYBERSQUARE!' },
-  { who: 'vance', text: 'The ancients mastered geothermal, solar, and hydrological harmony centuries ago. Their secrets are hidden all across the town and the uncharted canyon valley.' },
-  { who: 'vance', text: 'Every relic requires sharp wits, keen observation, and real eco-actions to awaken. Are you ready to solve the mystery of Thorne?' },
+      { who: 'narrator', text: "Eco-munity has a story the grown-ups do not like to tell, about a missing professor and a missing treasure." },
+      { who: 'rao', text: "{name}! I am so glad I found you. Something is wrong with our water, and I think it is tied to something that happened long ago." },
+      { who: 'rao', text: "I need someone who is good at noticing things and not afraid to get their hands dirty. Will you help me find out the truth?" },
 ]
 
 export const CHAPTERS: Chapter[] = [
   {
-    id: 'ch1_journal',
-    title: 'The Scholar\'s Secret',
-    emoji: '📓',
-    relic: { name: 'Thorne\'s Field Journal', emoji: '📓', color: '#d97706' },
-    spark: { name: 'Thorne\'s Field Journal', emoji: '📓', color: '#d97706' },
+    id: 'k1_satchel',
+    title: "The Man Who Vanished",
+    emoji: '🗄️',
+    relic: { name: "Thorne's Satchel", emoji: '🎒', color: '#d97706' },
     intro: [
-      { who: 'vance', text: 'Thorne\'s first entry says: "Beneath the scholar\'s desk where young minds read, what was hidden shall be freed."' },
-      { who: 'vance', text: 'Investigate Thorne\'s old study desk at CYBERSQUARE Library. The parchment is coated in dust and soot—sort 5 pieces of litter to clean and decipher the text!' },
+      { who: 'rao', text: "{name}, look at the duck pond. It is lower than last week, and the old wells are dropping too. I have only seen this once before." },
+      { who: 'rao', text: "Thirty years ago Professor Thorne walked out of town. The same week, the Heart of the Valley went missing, and people decided he had stolen it." },
+      { who: 'rao', text: "I never believed that. His old desk still stands by the school porch, locked. Help tidy up around town first. Then we will try the lock." },
     ],
     objectives: [
-      { id: 'desk', kind: 'puzzle', puzzle: 'deskInspected', text: 'Inspect Thorne\'s Study Desk in CYBERSQUARE Library', where: 'CYBERSQUARE Building' },
-      { id: 'sort', kind: 'stat', stat: 'sorted', n: 5, text: 'Sort 5 pieces of litter to reveal the first diagram', where: 'Town Plaza & paths' },
+      { id: "sort", kind: "stat", stat: "sorted", n: 5, text: "Sort 5 pieces of litter", where: "Town Plaza and paths" },
+      { id: "desk", kind: "puzzle", puzzle: "deskInspected", text: "Open the lock on Thorne's desk", where: "By the school porch" },
     ],
     outro: [
-      { who: 'thorne', text: '"If you read this, you have the eye of an explorer. The town plaza is not merely a crossroads; it is a celestial solar meridian."' },
-      { who: 'vance', text: 'Incredible work, {name}! Thorne\'s leatherbound Journal is unlocked in your HUD!' },
+      { who: 'narrator', text: "Inside the satchel lies a journal. Half of its pages have been torn out." },
+      { who: 'thorne', text: "If you are reading this, you opened my lock instead of breaking it. Good. They will call me a thief. Do not take my word that I am not. Follow me and see." },
+      { who: 'rao', text: "His handwriting... {name}, the next page shows four animals standing around our own plaza." },
     ],
-    fact: 'Ancient architecture utilized precise solar orientation for passive heating, day lighting, and natural cross-breeze cooling.',
+    fact: "Rain is where nearly all our fresh water begins. It soaks into the ground and slowly feeds springs, wells and rivers.",
     reward: 50,
   },
   {
-    id: 'ch2_meridian',
-    title: 'The Sun-Dagger Meridian',
-    emoji: '☀️',
-    relic: { name: 'The Meridian Sun-Disc', emoji: '☀️', color: '#eab308' },
-    spark: { name: 'The Meridian Sun-Disc', emoji: '☀️', color: '#eab308' },
+    id: 'k2_watchers',
+    title: "The Four Watchers",
+    emoji: '🧭',
+    relic: { name: "Meridian Sun-Disc", emoji: '☀️', color: '#eab308' },
     intro: [
-      { who: 'thorne', text: '"Four animal stone guardians watch the Town Plaza: Eagle, Turtle, Fox, Owl. Align their gazes toward the solar meridian."' },
-      { who: 'vance', text: 'Find the 4 carved stone pillars around Town Plaza and rotate them into position. Also, water 2 garden plots to uncover the subterranean gears!' },
+      { who: 'thorne', text: "Four Watchers stand in the plaza. They have been looking the wrong way ever since I turned them. Turned right, they will give back what they guard." },
+      { who: 'rao', text: "Their stone gears are stiff with dry dust. The old pipe under the plaza runs from the garden, so water the garden and the gears should loosen." },
     ],
     objectives: [
-      { id: 'pillars', kind: 'puzzle', puzzle: 'meridianSolved', text: 'Align the 4 Animal Stone Pillars in Town Plaza', where: 'Town Plaza' },
-      { id: 'water', kind: 'stat', stat: 'watered', n: 2, text: 'Water 2 garden crops to lubricate the underground mechanism', where: 'Community Garden' },
+      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Water 2 garden plots to loosen the gears", where: "Community Garden" },
+      { id: "pillars", kind: "puzzle", puzzle: "meridianSolved", text: "Turn the Four Watchers the right way", where: "Town Plaza" },
     ],
     outro: [
-      { who: 'narrator', text: 'Click! The ground trembles as the central meridian pedestal rises, revealing the gleaming Meridian Sun-Disc!' },
-      { who: 'vance', text: 'A masterpiece of ancient solar engineering! The disc points north-east toward the pine woods.' },
+      { who: 'narrator', text: "A bronze disc rises from the pedestal. Words are scratched into the back of it." },
+      { who: 'thorne', text: "I did take the key to the Heart of the Valley. Ask the oldest tree why." },
+      { who: 'rao', text: "So he DID take something... I need to know why. The oldest tree is out in the Pine Forest." },
     ],
-    fact: 'Solar meridian tracking was used thousands of years ago to accurately measure solstices, seasons, and agricultural cycles.',
+    fact: "The sun rises in the east and sets in the west. People have used shadows to find directions and tell the time for thousands of years.",
     reward: 60,
   },
   {
-    id: 'ch3_sentinel',
-    title: 'The Sentinel of the Pines',
-    emoji: '🌲',
-    relic: { name: 'The Jade Astrolabe', emoji: '🧭', color: '#10b981' },
-    spark: { name: 'The Jade Astrolabe', emoji: '🧭', color: '#10b981' },
+    id: 'k3_tree',
+    title: "Ask the Oldest Tree",
+    emoji: '🌳',
+    relic: { name: "Jade Compass", emoji: '🧭', color: '#10b981' },
     intro: [
-      { who: 'thorne', text: '"North-east into the pine woods, the roots of the ancient Sentinel Tree hold the Jade Astrolabe in a locked stone chest."' },
-      { who: 'sam', text: 'The soil is compacted and dry around the grove, {name}. Plant 2 tree saplings to revitalize root health and ease the pressure on the chest!' },
+      { who: 'sam', text: "That old stone chest? Its roots have gripped it for as long as I have been a ranger. The soil here is thin and washing away." },
+      { who: 'sam', text: "Young trees would hold it together. Plant two saplings for me, {name}, and then see what the carvings on the chest want." },
     ],
     objectives: [
-      { id: 'trees', kind: 'stat', stat: 'trees', n: 2, text: 'Plant 2 tree saplings in the Pine Forest', where: 'Pine Forest' },
-      { id: 'sentinel', kind: 'puzzle', puzzle: 'sentinelOpened', text: 'Open the Sentinel Stone Chest in the woods', where: 'Pine Forest NE' },
+      { id: "trees", kind: "stat", stat: "trees", n: 2, text: "Plant 2 saplings to hold the soil", where: "Pine Forest" },
+      { id: "sentinel", kind: "puzzle", puzzle: "sentinelOpened", text: "Solve the carvings on the Old Tree's chest", where: "Pine Forest, north-east" },
     ],
     outro: [
-      { who: 'sam', text: 'Look how the forest breathes again! The root pressure released the chest latch!' },
-      { who: 'vance', text: 'The Jade Astrolabe is ours! Its engraved rings calculate hydrological flow and river currents.' },
+      { who: 'thorne', text: "A company came to pipe our spring away and sell it. The paper they carried said whoever held the key held the water. So I took the key, and I ran." },
+      { who: 'thorne', text: "I could not prove it, and they were louder than me. Better to be called a thief than to let the town go dry." },
+      { who: 'sam', text: "He was not stealing from the town. He was keeping it safe FOR the town!" },
     ],
-    fact: 'Trees share nutrients and water through underground mycorrhizal fungal networks, sustaining the whole woodland canopy.',
+    fact: "Tree roots hold soil in place and help rain soak into the ground, instead of rushing away over the surface.",
     reward: 70,
   },
   {
-    id: 'ch4_sluice',
-    title: 'The Submerged Sluice',
-    emoji: '🗝️',
-    relic: { name: 'The Sunken Aqueduct Key', emoji: '🗝️', color: '#06b6d4' },
-    spark: { name: 'The Sunken Aqueduct Key', emoji: '🗝️', color: '#06b6d4' },
+    id: 'k4_gate',
+    title: "The Water Gate",
+    emoji: '💧',
+    relic: { name: "Aqueduct Key", emoji: '🗝️', color: '#06b6d4' },
     intro: [
-      { who: 'thorne', text: '"The ancient aqueduct fed the mountain valley from the lake. Clear the counterweights of debris to free the bronze sluice."' },
-      { who: 'ada', text: 'Rubbish in the duck pond and a leaking tap have jammed the water pressure. Clean 2 trash items from the pond, fix 1 leaking tap, then pull the sluice lever!' },
+      { who: 'ada', text: "This map shows an old water channel running from the duck pond all the way south. Its gate has not moved in years." },
+      { who: 'ada', text: "Rubbish in the pond is blocking the intake, and a leaking tap is wasting the pressure. Fix both, then try the gate." },
     ],
     objectives: [
-      { id: 'pond', kind: 'stat', stat: 'pondCleaned', n: 2, text: 'Clear 2 pieces of submerged rubbish from Duck Pond', where: 'Duck Pond Park' },
-      { id: 'tap', kind: 'stat', stat: 'tapsFixed', n: 1, text: 'Fix 1 leaking tap to restore pressure balance', where: 'Around town' },
-      { id: 'sluice', kind: 'puzzle', puzzle: 'sluiceOpened', text: 'Pull the Ancient Aqueduct Sluice Lever by the pond weir', where: 'Duck Pond Weir' },
+      { id: "pond", kind: "stat", stat: "pondCleaned", n: 2, text: "Fish 2 pieces of rubbish out of the pond", where: "Duck Pond Park" },
+      { id: "tap", kind: "stat", stat: "tapsFixed", n: 1, text: "Fix 1 leaking tap", where: "Around town" },
+      { id: "sluice", kind: "puzzle", puzzle: "sluiceOpened", text: "Open the old water gate", where: "North-east of the duck pond" },
     ],
     outro: [
-      { who: 'narrator', text: 'With a rumble, the bronze sluice gate lifts, letting fresh water rush into the stone channel. In the recess lies the Sunken Aqueduct Key!' },
-      { who: 'ada', text: 'Remarkable! Ancient zero-energy gravity aqueducts worked without pumps!' },
+      { who: 'narrator', text: "Behind the gate, dry in a tin box, are a heavy key and a child's drawing of a girl with two plaits." },
+      { who: 'rao', text: "...I drew that. I was eleven. I saw him leave that night, walking south. He asked me to say nothing about the key." },
+      { who: 'rao', text: "He said: wait for someone who does the work, not someone who only wants the treasure. I have waited thirty years, {name}." },
     ],
-    fact: 'Gravity-fed aqueducts carried millions of litres of freshwater daily across ancient cities without consuming any fossil fuels.',
+    fact: "A dripping tap can waste thousands of litres of water in a year. A small fix saves a lot.",
     reward: 80,
   },
   {
-    id: 'ch5_mirror',
-    title: 'The Sea-Cave Catacombs',
-    emoji: '🪨',
-    relic: { name: 'The Canyon Glyph Tablet', emoji: '🪨', color: '#f97316' },
-    spark: { name: 'The Canyon Glyph Tablet', emoji: '🪨', color: '#f97316' },
+    id: 'k5_light',
+    title: "The Map Made of Light",
+    emoji: '🪞',
+    relic: { name: "Glyph Tablet", emoji: '🪨', color: '#f97316' },
     intro: [
-      { who: 'thorne', text: '"Ride along the coast road to Sunset Beach. Inside the sea cliffs, position the bronze reflector to cast sunlight onto the hidden wall glyphs."' },
-      { who: 'lee', text: 'Take a zero-emission Solar Cycle or Scooter along the coastal road to Sunset Beach, then align the bronze cave mirror!' },
+      { who: 'rao', text: "The next page says his map to the valley is hidden where it can only be read by sunlight. He always did love the beach." },
+      { who: 'lee', text: "Bronze mirrors by the sandcastle? I thought they were old junk! Ride over on a bike or scooter, no engine smoke on my beach." },
     ],
     objectives: [
-      { id: 'ride', kind: 'stat', stat: 'rode', n: 1, text: 'Ride a Solar Cycle or Scooter', where: 'Any vehicle stand' },
-      { id: 'beach', kind: 'zone', zone: 'beach', text: 'Travel along the path to Sunset Beach', where: 'East coastal shore' },
-      { id: 'mirror', kind: 'puzzle', puzzle: 'beachMirrorAligned', text: 'Adjust the Bronze Sun Reflector at the Sea Cave', where: 'Sunset Beach Cliffs' },
+      { id: "ride", kind: "stat", stat: "rode", n: 1, text: "Ride a bike, scooter or solar cart", where: "Any purple vehicle stand" },
+      { id: "beach", kind: "zone", zone: "beach", text: "Travel to Sunset Beach", where: "East side of town" },
+      { id: "mirror", kind: "puzzle", puzzle: "beachMirrorAligned", text: "Aim the mirrors so light reaches the stone", where: "South end of Sunset Beach" },
     ],
     outro: [
-      { who: 'narrator', text: 'A golden beam of natural sunlight strikes the cave wall. Ancient glyphs flare to life, releasing the heavy Canyon Glyph Tablet!' },
-      { who: 'lee', text: 'That beam illuminated the entire cavern without a single electric wire. Pure natural engineering!' },
+      { who: 'narrator', text: "Where the beam lands, lines glow on a stone tablet: a path past Whispering Woods, a gate, a bridge, and a valley." },
+      { who: 'lee', text: "All that from sunlight and a few mirrors. Not one battery!" },
     ],
-    fact: 'Natural light reflectors and solar tubes can replace daytime electric lighting in large buildings by 70% to 90%.',
+    fact: "Mirrors and light tubes can carry daylight into dark rooms, so lamps can stay switched off during the day.",
     reward: 90,
   },
   {
-    id: 'ch6_canyon',
-    title: 'Crossing into The Ancient Valley',
+    id: 'k6_valley',
+    title: "The Valley Nobody Visits",
     emoji: '⛰️',
-    relic: { name: 'The Core Keystone', emoji: '💎', color: '#8b5cf6' },
-    spark: { name: 'The Core Keystone', emoji: '💎', color: '#8b5cf6' },
+    relic: { name: "Core Keystone", emoji: '💎', color: '#8b5cf6' },
     intro: [
-      { who: 'vance', text: 'The time has come! The Glyph Tablet unlocks the great stone Monolith at the Canyon Pass south of Whispering Woods.' },
-      { who: 'vance', text: 'Cross the ancient stone arch bridge into The Ancient Valley, enter the Hall of Gears, and solve the pressure plate puzzle!' },
+      { who: 'rao', text: "The path runs south, past Whispering Woods, to a gate that has been shut all my life. Take the tablet. I will be listening on the radio." },
+      { who: 'thorne', text: "Past the gate lie my water wheels. They decide where every bucket goes. Greedy settings drained this valley once. Share fairly." },
     ],
     objectives: [
-      { id: 'canyon', kind: 'zone', zone: 'canyon', text: 'Travel south past Whispering Woods to the Canyon Pass', where: 'South border' },
-      { id: 'gate', kind: 'puzzle', puzzle: 'canyonGateUnlocked', text: 'Insert the Glyph Tablet into the Canyon Gate Monolith', where: 'Canyon Bridge Gate' },
-      { id: 'gears', kind: 'puzzle', puzzle: 'gearsSolved', text: 'Solve the twin pressure plates in the Hall of Gears', where: 'The Ancient Valley' },
+      { id: "canyon", kind: "zone", zone: "canyon", text: "Walk south to the Canyon Pass", where: "Past Whispering Woods" },
+      { id: "gate", kind: "puzzle", puzzle: "canyonGateUnlocked", text: "Solve the Valley Gate", where: "In front of the stone bridge" },
+      { id: "gears", kind: "puzzle", puzzle: "gearsSolved", text: "Share the water fairly at the Water Wheels", where: "West of the valley avenue" },
     ],
     outro: [
-      { who: 'narrator', text: 'The monumental stone gears grind smoothly as water fills the hydraulic turbine. A hidden pedestal opens, revealing the Core Keystone!' },
-      { who: 'vance', text: 'We have bridged the modern world and the ancient civilization. Only the Sunken Sanctuary Solarium remains!' },
+      { who: 'narrator', text: "The wheels turn. Under the floor, water starts to move, and a gem rises from the middle of the hall." },
+      { who: 'rao', text: "I can hear it over the radio! {name}, the pond just stopped falling. One more step: the spring itself is at the heart of the valley." },
     ],
-    fact: 'Hydraulic gear mechanisms provided kinetic rotational power for mills and workshops using only falling water currents.',
+    fact: "Sun, wind, moving water and heat from inside the Earth are renewable: nature keeps supplying them. Coal, oil and gas can run out.",
     reward: 120,
   },
   {
-    id: 'ch7_solarium',
-    title: 'Awakening the Sunken Sanctuary',
-    emoji: '✨',
-    relic: { name: 'The Solarium Core', emoji: '✨', color: '#ec4899' },
-    spark: { name: 'The Solarium Core', emoji: '✨', color: '#ec4899' },
+    id: 'k7_spring',
+    title: "The Keeper of the Quiet Spring",
+    emoji: '⛲',
+    relic: { name: "Heart of the Valley", emoji: '💚', color: '#22c55e' },
     intro: [
-      { who: 'thorne', text: '"At the heart of the valley rests the Solarium Core—a colossal geothermal hydro-sun engine. Place the Keystone and awaken the sanctuary."' },
-      { who: 'vance', text: 'Step into the grand sunken amphitheater courtyard at the center of the Ancient Valley. Insert the Keystone to complete Thorne\'s chronicle!' },
+      { who: 'thorne', text: "You have come to the Heart of the Valley. Perhaps you expected gold." },
+      { who: 'thorne', text: "Place the keystone, then answer me. The spring will only wake for a keeper." },
     ],
     objectives: [
-      { id: 'sanctuary', kind: 'zone', zone: 'sanctuary', text: 'Enter the Sunken Sanctuary Courtyard', where: 'Center of Ancient Valley' },
-      { id: 'core', kind: 'puzzle', puzzle: 'solariumCoreActivated', text: 'Activate the Solarium Core Pedestal', where: 'Sunken Sanctuary Center' },
+      { id: "sanctuary", kind: "zone", zone: "sanctuary", text: "Enter the Sunken Sanctuary", where: "South end of the valley" },
+      { id: "core", kind: "puzzle", puzzle: "solariumCoreActivated", text: "Make the Keeper's Promise", where: "The stone basin in the middle" },
     ],
     outro: [
-      { who: 'narrator', text: '✨ The Core Keystone locks into place! The giant solar brass rings spin into motion, geothermal fountains erupt with sparkling blue water, and radiant golden light bathes the entire valley! ✨' },
-      { who: 'thorne', text: '"To the one who followed my steps: you proved that harmony with the Earth is not lost to the past—it is our future."' },
-      { who: 'vance', text: 'You did it, {name}! You solved Professor Thorne\'s mystery and awakened the Sunken Sanctuary!' },
+      { who: 'narrator', text: "Water leaps from the stones and runs north toward town. The Heart of the Valley was never gold. It is the spring, and beside it, jars of seeds saved from every plant that grew here." },
+      { who: 'narrator', text: "Under the last jar is a letter. Its stamp is from this spring." },
+      { who: 'thorne', text: "I am old now, and teaching another town to care for its water. I came back when I could, but my knees will not manage that road again. I hoped somebody would come." },
+      { who: 'rao', text: "He is alive... and he was never a thief. We will tell the whole town, and then we will write back to him." },
+      { who: 'rao', text: "{name}, a spring needs keepers. I know where we can find the first one." },
     ],
-    fact: 'Geothermal energy tapped directly from the Earth\'s heat provides 24/7 baseline clean energy with zero carbon emissions.',
+    fact: "Looking after water, soil and seeds is not a one-time rescue. It is small jobs, done again and again, by many people.",
     reward: 250,
   },
 ]
@@ -264,13 +257,16 @@ interface StoryState {
   dialog: Dialog | null
   bookOpen: boolean
   puzzles: PuzzleState
+  /** the puzzle window that is open right now (not saved) */
+  openPuzzle: PuzzleKey | null
   ready: boolean
   saved: 'loading' | 'saving' | 'saved' | 'offline' | 'error'
   setBook: (o?: boolean) => void
   advance: () => void
   skip: () => void
   restart: () => void
-  setPuzzle: <K extends keyof PuzzleState>(key: K, val: PuzzleState[K]) => void
+  closePuzzle: () => void
+  solvePuzzle: (key: PuzzleKey) => void
 }
 
 const DEFAULTS = {
@@ -284,6 +280,7 @@ const DEFAULTS = {
   dialog: null,
   bookOpen: false,
   puzzles: { ...initialPuzzleState },
+  openPuzzle: null as PuzzleKey | null,
 }
 
 export const useStory = create<StoryState>()((set, get) => ({
@@ -302,7 +299,16 @@ export const useStory = create<StoryState>()((set, get) => ({
     if (d) finishDialog(d.then)
   },
   restart: () => set({ ...DEFAULTS }),
-  setPuzzle: (k, v) => set((s) => ({ puzzles: { ...s.puzzles, [k]: v } })),
+  closePuzzle: () => set({ openPuzzle: null }),
+  solvePuzzle: (key) => {
+    if (get().puzzles[key]) return
+    const def = PUZZLES[key]
+    const site = SITES[key]
+    set((s) => ({ openPuzzle: null, puzzles: { ...s.puzzles, [key]: true } }))
+    sfx('fanfare')
+    const calm = useSettings.getState().access.reducedMotion
+    triggerCinematic([site.x, 1.4, site.z], [4, 3, 4], calm ? 1.6 : 3.6, def.solvedTitle, def.solvedText, () => queueMicrotask(tick))
+  },
 }))
 
 const persisted = (s: StoryState) => ({
@@ -354,7 +360,9 @@ async function loadRemote(myGen: number) {
       if (myGen !== gen) return
       const state = (account ? j.story : j.state) as Partial<StoryState> | null
       remoteOk = true
-      if (state && typeof state.stage === 'string') {
+      // progress saved under an earlier storyline has different chapter ids, so it starts again
+      const current = !!state && typeof state.stage === 'string' && (state.completed ?? []).every((id) => CHAPTERS.some((c) => c.id === id))
+      if (state && current) {
         useStory.setState({
           ...persisted({ ...DEFAULTS, ...state, puzzles: { ...initialPuzzleState, ...(state.puzzles ?? {}) } } as StoryState),
           ready: true,
@@ -363,7 +371,7 @@ async function loadRemote(myGen: number) {
       } else {
         useStory.setState({ ready: true, saved: 'saved' })
       }
-      if (!state) void saveNow()
+      if (!current) void saveNow()
       return
     } catch {
       if (!givenUp && Date.now() - started > 20000) {
@@ -443,13 +451,11 @@ function prepare(ch: Chapter) {
       return { saplings: makeRoomForTrees([...s.saplings, ...extra], s.elapsed, 2) }
     })
   }
-  if (need('lights')) useGame.setState((s) => ({ lights: { ...s.lights, [HOUSES[1].id]: true, [HOUSES[5].id]: true } }))
   if (need('tap')) useGame.setState((s) => ({ leaks: { ...s.leaks, [TAPS[0].id]: true } }))
   if (need('pond')) {
     const inPond = g.trash.filter((t) => t.inPond).length
     for (let i = inPond; i < 2; i++) g.spawnTrash(POND.x + (Math.random() - 0.5) * 6, POND.z + (Math.random() - 0.5) * 6, true)
   }
-  if (need('hub')) useGame.setState((s) => ({ heaps: { ...s.heaps, [HEAPS[0].id]: true } }))
 }
 
 function finishDialog(then: Dialog['then']) {
@@ -463,12 +469,12 @@ function finishDialog(then: Dialog['then']) {
   if (then === 'intro') {
     prepare(ch)
     useStory.setState({ dialog: null, stage: 'active', base: { ...useGame.getState().stats }, baseDelivered: totalDelivered(useGame.getState().delivered), seen: [], startZone: g.zone })
-    g.pushToast({ kind: 'info', emoji: ch.emoji, title: `Chapter ${st.chapter + 1}: ${ch.title}`, text: 'Open Thorne\'s Journal (📖) any time to see your clues.' })
+    g.pushToast({ kind: 'info', emoji: ch.emoji, title: `Chapter ${st.chapter + 1}: ${ch.title}`, text: "Press J for Thorne's journal. Follow the golden light to find the next puzzle." })
     return
   }
   if (then === 'outro') {
-    g.addCoins(ch.reward, `${ch.relic.name} recovered!`)
-    g.pushToast({ kind: 'badge', emoji: ch.relic.emoji, title: `${ch.relic.name} recovered!`, text: ch.fact })
+    g.addCoins(ch.reward, `${ch.relic.name} found!`)
+    g.pushToast({ kind: 'badge', emoji: ch.relic.emoji, title: `${ch.relic.name} found!`, text: ch.fact })
     const completed = [...st.completed, ch.id]
     if (st.chapter + 1 >= CHAPTERS.length) useStory.setState({ dialog: null, stage: 'finished', completed, bookOpen: true })
     else useStory.setState({ dialog: null, chapter: st.chapter + 1, stage: 'intro', base: null, seen: [], completed })
@@ -479,10 +485,38 @@ function finishDialog(then: Dialog['then']) {
 
 const busy = () => {
   const s = useGame.getState()
-  return s.screen !== 'playing' || s.paused || s.roundComplete || !!s.chatWith || s.shopOpen || s.goodsCounter !== 0 || s.invOpen || s.binOpen || s.quiz !== null || s.bigMap || s.badgesOpen || !!s.carrying
+  return s.screen !== 'playing' || s.paused || s.roundComplete || !!s.chatWith || s.shopOpen || s.goodsCounter !== 0 || s.invOpen || s.binOpen || s.quiz !== null || s.bigMap || s.badgesOpen || !!s.carrying || cinematic.active || !!useStory.getState().openPuzzle
+}
+
+/** is every objective listed before this one finished? */
+function blockerFor(ch: Chapter, key: PuzzleKey): string | null {
+  for (const p of progressOf(ch)) {
+    if (p.obj.kind === 'puzzle' && p.obj.puzzle === key) return null
+    if (!p.done) return p.obj.text
+  }
+  return null
+}
+
+/** tell the world which puzzle is waiting, and keep the valley shut until its gate is solved */
+function syncWorld() {
+  const st = useStory.getState()
+  const ch = CHAPTERS[st.chapter]
+  const next = st.stage === 'active' && ch ? ch.objectives.find((o) => o.kind === 'puzzle' && !st.puzzles[o.puzzle]) : undefined
+  const key = next?.kind === 'puzzle' ? next.puzzle : null
+  storySite.key = key
+  storySite.locked = key ? blockerFor(ch, key) : null
+
+  const open = st.puzzles.canyonGateUnlocked || st.completed.includes('k6_valley')
+  // only raise the barrier while the player is on the town side, so nobody gets trapped in the valley
+  const shut = !open && player.z < GATE_BARRIER_Z - 1.2
+  GATE_BARRIER.forEach((c, i) => {
+    if (open) setDynamicObstacle(`valley-gate-${i}`, null)
+    else if (shut) setDynamicObstacle(`valley-gate-${i}`, c)
+  })
 }
 
 function tick() {
+  syncWorld()
   const g = useGame.getState()
   if (g.screen !== 'playing') return
   const st = useStory.getState()
@@ -512,97 +546,19 @@ if (typeof window !== 'undefined') {
   })
 }
 useStory.subscribe((s, p) => {
-  if (s.stage !== p.stage || s.dialog !== p.dialog || s.ready !== p.ready || s.puzzles !== p.puzzles) tick()
+  if (s.stage !== p.stage || s.dialog !== p.dialog || s.ready !== p.ready || s.puzzles !== p.puzzles || s.openPuzzle !== p.openPuzzle || s.chapter !== p.chapter) tick()
 })
 
-if (typeof window !== 'undefined') {
-  window.addEventListener('eco-puzzle', (e: Event) => {
-    const id = (e as CustomEvent).detail?.id
-    if (id === 'desk') triggerInspectDesk()
-    else if (id === 'meridian') triggerMeridianPillars()
-    else if (id === 'sentinel') triggerSentinelChest()
-    else if (id === 'sluice') triggerSluiceLever()
-    else if (id === 'mirror') triggerBeachMirror()
-    else if (id === 'gate') triggerCanyonGate()
-    else if (id === 'gears') triggerGearPuzzle()
-    else if (id === 'solarium') triggerSolariumCore()
-  })
+/** the player pressed E at the puzzle the story is waiting for */
+function usePuzzleSite() {
+  syncWorld()
+  const { key, locked } = storySite
+  if (!key) return
+  if (locked) {
+    sfx('switch')
+    useGame.getState().pushToast({ kind: 'info', emoji: '🔒', title: 'It will not budge yet', text: `First: ${locked}.` })
+    return
+  }
+  useStory.setState({ openPuzzle: key })
 }
-
-/** Interactive puzzle trigger functions with close-up cinematic camera */
-
-export function triggerInspectDesk() {
-  const st = useStory.getState()
-  if (st.puzzles.deskInspected) return
-  sfx('discover')
-  triggerCinematic([-2.8, 1.1, -20.8], [1.8, 1.4, 1.8], 3.2, 'Thorne\'s Study Desk', 'A secret drawer clicks open under the floorboards!')
-  useStory.getState().setPuzzle('deskInspected', true)
-  useGame.getState().pushToast({ kind: 'info', emoji: '📜', title: 'Journal Uncovered!', text: 'Thorne\'s Field Journal was hidden beneath the library floorboards.' })
-}
-
-export function triggerMeridianPillars() {
-  const st = useStory.getState()
-  if (st.puzzles.meridianSolved) return
-  sfx('discover')
-  triggerCinematic([0, 1.2, 0], [2.8, 2.2, 2.8], 3.5, 'The Meridian Sun-Disc', 'The four animal guardian pillars align with the solar meridian!')
-  useStory.getState().setPuzzle('meridianSolved', true)
-  useGame.getState().pushToast({ kind: 'badge', emoji: '☀️', title: 'Meridian Aligned!', text: 'The bronze Sun-Disc emerged in the center of Town Plaza.' })
-}
-
-export function triggerSentinelChest() {
-  const st = useStory.getState()
-  if (st.puzzles.sentinelOpened) return
-  sfx('discover')
-  triggerCinematic([42, 1.0, -44], [2.2, 1.6, 2.2], 3.2, 'The Sentinel Chest', 'Ancient roots ease back, opening the stone chest!')
-  useStory.getState().setPuzzle('sentinelOpened', true)
-  useGame.getState().pushToast({ kind: 'badge', emoji: '🧭', title: 'Jade Astrolabe Found!', text: 'Calculates hydrological flows and hidden waterways.' })
-}
-
-export function triggerSluiceLever() {
-  const st = useStory.getState()
-  if (st.puzzles.sluiceOpened) return
-  sfx('water')
-  triggerCinematic([24.5, 0.8, -26], [2.4, 2.0, 2.4], 3.4, 'Ancient Aqueduct Weir', 'Water surges through the stone sluice, clearing the channel!')
-  useStory.getState().setPuzzle('sluiceOpened', true)
-  useGame.getState().pushToast({ kind: 'badge', emoji: '🗝️', title: 'Aqueduct Sluice Opened!', text: 'The Sunken Aqueduct Key has been retrieved.' })
-}
-
-export function triggerBeachMirror() {
-  const st = useStory.getState()
-  if (st.puzzles.beachMirrorAligned) return
-  sfx('discover')
-  triggerCinematic([54, 1.8, 20], [2.6, 1.8, 2.6], 3.4, 'Sea Cave Sun Reflector', 'The bronze mirror directs sunlight into the sea-cliff cave!')
-  useStory.getState().setPuzzle('beachMirrorAligned', true)
-  useGame.getState().pushToast({ kind: 'badge', emoji: '🪨', title: 'Glyphs Illuminated!', text: 'The Canyon Glyph Tablet has been revealed.' })
-}
-
-export function triggerCanyonGate() {
-  const st = useStory.getState()
-  if (st.puzzles.canyonGateUnlocked) return
-  sfx('fanfare')
-  triggerCinematic([0, 2.5, 82], [4.5, 3.5, 4.5], 4.0, 'The Canyon Gate Monolith', 'The ancient suspension bridge extends across the misty gorge!')
-  useStory.getState().setPuzzle('canyonGateUnlocked', true)
-  useGame.getState().pushToast({ kind: 'badge', emoji: '🌉', title: 'Canyon Bridge Lowered!', text: 'The path into The Ancient Valley is now unlocked.' })
-}
-
-export function triggerGearPuzzle() {
-  const st = useStory.getState()
-  if (st.puzzles.gearsSolved) return
-  sfx('discover')
-  triggerCinematic([-24, 1.5, 108], [3.2, 2.4, 3.2], 3.5, 'The Hall of Gears', 'Massive hydraulic stone gears rotate in perfect unison!')
-  useStory.getState().setPuzzle('gearsSolved', true)
-  useGame.getState().pushToast({ kind: 'badge', emoji: '💎', title: 'Gears Aligned!', text: 'The Core Keystone chamber has opened.' })
-}
-
-export function triggerSolariumCore() {
-  const st = useStory.getState()
-  if (st.puzzles.solariumCoreActivated) return
-  sfx('fanfare')
-  triggerCinematic([0, 2.0, 126], [4.8, 3.8, 4.8], 5.0, 'The Sunken Sanctuary Solarium', 'The geothermal core awakens! Radiant solar energy restores the valley!')
-  useStory.getState().setPuzzle('solariumCoreActivated', true)
-  useGame.getState().pushToast({ kind: 'badge', emoji: '✨', title: 'Sanctuary Awakened!', text: 'You have completed the Lost Chronicle of Arthur Thorne!' })
-}
-
-/** how many Relics are back (0..7) */
-export const sparksOf = (completed: string[]) => completed.length
-export const relicsOf = sparksOf
+if (typeof window !== 'undefined') window.addEventListener('eco-puzzle', usePuzzleSite)

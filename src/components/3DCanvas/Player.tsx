@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Group } from 'three'
 import { useGame, findInteraction } from '../../state/gameStore'
 import { TRASH_BY_ID } from '../../state/gameData'
-import { act, bodies, dress, emitBurst, env, keys, npcPositions, player, remotePlayers, touchInput, view } from '../../state/sceneRegistry'
+import { act, bodies, cinematic, dress, emitBurst, env, keys, npcPositions, player, remotePlayers, touchInput, view } from '../../state/sceneRegistry'
 import { useSettings } from '../../state/settings'
 import { footstepsOn, sfx } from '../../audio/audio'
 import { emitPuff } from './Weather'
@@ -78,7 +78,7 @@ export function Player() {
     const dt = Math.min(rawDt, 0.05)
     const s = useGame.getState()
     const busy = !!act.kind
-    const canMove = s.screen === 'playing' && !s.paused && !s.bigMap && !s.roundComplete && !s.chatWith && !s.shopOpen && !s.goodsCounter && !s.invOpen && !s.binOpen && s.quiz === null && !busy && !useStory.getState().dialog && !useMeta.getState().panel
+    const canMove = s.screen === 'playing' && !s.paused && !s.bigMap && !s.roundComplete && !s.chatWith && !s.shopOpen && !s.goodsCounter && !s.invOpen && !s.binOpen && s.quiz === null && !busy && !useStory.getState().dialog && !useStory.getState().openPuzzle && !cinematic.active && !useMeta.getState().panel
     const turnTo = (tx: number, tz: number, rate: number) => {
       const diff = Math.atan2(Math.sin(Math.atan2(tx - player.x, tz - player.z) - player.heading), Math.cos(Math.atan2(tx - player.x, tz - player.z) - player.heading))
       player.heading += diff * Math.min(1, dt * rate)

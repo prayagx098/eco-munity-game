@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useGame } from '../../state/gameStore'
 import { QUIZ } from '../../state/gameData'
-import { QUIZ_CAP, QUIZ_COIN, dailyOf } from '../../state/earn'
+import { QUIZ_COIN } from '../../state/earn'
 
 /** A quick question at the Learning Corner chalkboard: a right answer earns coins */
 export function QuizModal() {
   const idx = useGame((s) => s.quiz)
   const answer = useGame((s) => s.answerQuiz)
   const close = useGame((s) => s.closeQuiz)
-  const daily = useGame((s) => dailyOf(s.wallet))
   const [picked, setPicked] = useState<number | null>(null)
   const [result, setResult] = useState<'right' | 'wrong' | null>(null)
   useEffect(() => {
@@ -17,7 +16,6 @@ export function QuizModal() {
     setResult(null)
   }, [idx])
   const q = idx === null ? null : QUIZ[idx]
-  const left = QUIZ_CAP - daily.quizPaid
   return (
     <AnimatePresence>
       {q && (
@@ -47,13 +45,11 @@ export function QuizModal() {
               })}
               {result && (
                 <div className={`rounded-xl p-2.5 text-xs ${result === 'right' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
-                  <b>{result === 'right' ? (left > 0 ? `Correct! +${QUIZ_COIN} 🪙` : 'Correct! (today’s quiz coins used up)') : 'Not quite.'}</b> {q.fact}
+                  <b>{result === 'right' ? `Correct! +${QUIZ_COIN} 🪙` : 'Not quite.'}</b> {q.fact}
                 </div>
               )}
               <div className="flex items-center justify-between pt-1 text-[10px] text-slate-400">
-                <span>
-                  {left > 0 ? `${left} paid answers left` : 'No paid answers left'}
-                </span>
+                <span>{QUIZ_COIN} 🪙 for each right answer</span>
                 <button onClick={close} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">
                   {result ? 'Done' : 'Close'}
                 </button>

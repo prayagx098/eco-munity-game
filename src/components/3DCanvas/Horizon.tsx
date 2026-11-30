@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { usePreset } from '../../state/settings'
-import { RIVER, ROADS_EW, ROAD_W, ROAD_X, WORLD_HALF } from '../../state/world'
+import { RIVER, ROADS_EW, ROAD_W, ROAD_X, WORLD_HALF, WORLD_MAX_X, WORLD_MAX_Z, WORLD_MIN_X } from '../../state/world'
 import { Block, sharedMaterials } from './primitives'
 import { getTexture } from './textures'
 import { seeded } from './Weather'
@@ -179,6 +179,7 @@ export function Outskirts() {
       const z = (r() - 0.5) * 270
       const d = Math.max(Math.abs(x), Math.abs(z))
       if (d < E + 0.5 || x > WORLD_HALF + 0.5) continue
+      if (Math.abs(x) < E + 0.5 && z > 0 && z < WORLD_MAX_Z + 1) continue // the southern valley is playable
       if (r() > Math.exp(-(d - E) / 28)) continue
       if (Math.abs(x - ROAD_X) < 6.5) continue // keep the road clear
       if (x < 0 && ROADS_EW.some((r) => Math.abs(z - r.z) < 6)) continue
@@ -195,10 +196,17 @@ export function Outskirts() {
     const r = seeded(555)
     const out: { p: [number, number, number]; s: [number, number, number]; c: string; r: number }[] = []
     const tones = ['#9ca3af', '#a8a29e', '#8b95a3', '#6f8f5a', '#5f8a4f']
+    // the sides of the southern valley
+    for (let z = WORLD_HALF + 2; z <= WORLD_MAX_Z; z += 2.6) {
+      for (const x of [WORLD_MIN_X - 0.1, WORLD_MAX_X + 0.1]) {
+        const s = 0.9 + r() * 1.1
+        out.push({ p: [x + (r() - 0.5), s * 0.35, z], s: [s * 1.2, s * 0.8, s], c: r() > 0.5 ? '#8b95a3' : '#6f8f5a', r: r() * 3 })
+      }
+    }
     for (let t = -WORLD_HALF; t <= WORLD_HALF; t += 2.6) {
       for (const side of ['n', 's', 'w', 'e'] as const) {
         const x = side === 'w' ? -WORLD_HALF - 0.1 : side === 'e' ? WORLD_HALF + 0.1 : t
-        const z = side === 'n' ? -WORLD_HALF - 0.1 : side === 's' ? 145 + 0.1 : t
+        const z = side === 'n' ? -WORLD_HALF - 0.1 : side === 's' ? WORLD_MAX_Z + 0.1 : t
         if (side === 'e') continue // sea / beach side
         if (side === 's' && Math.abs(x) < 22) continue // keep the canyon pass wide open!
         if ((side === 'n' || side === 's') && Math.abs(x - ROAD_X) < 5.4) continue // road gate
@@ -239,9 +247,8 @@ export function Outskirts() {
       <Block position={[-E - 200, 0.02, RIVER.z1 + 0.8]} size={[400, 0.05, 1.6]} color="#f2dc9b" cast={false} receive={false} tex="sand" texScale={3} />
 
       {/* the road carries on into the distance */}
-      {[-1, 1].map((sd) => (
-        <Block key={sd} position={[ROAD_X, 0.05, sd * (E + 150)]} size={[ROAD_W, 0.1, 300]} color="#55565e" cast={false} receive={false} tex="asphalt" texScale={3} />
-      ))}
+      {/* north of town only: to the south the road ends at the valley */}
+      <Block position={[ROAD_X, 0.05, -(E + 150)]} size={[ROAD_W, 0.1, 300]} color="#55565e" cast={false} receive={false} tex="asphalt" texScale={3} />
 
       {ROADS_EW.flatMap((r) =>
         [-1].map((sd) => <Block key={`${r.z}${sd}`} position={[sd * (E + 150), 0.05, r.z]} size={[300, 0.1, ROAD_W]} color="#55565e" cast={false} receive={false} tex="asphalt" texScale={3} />),

@@ -140,6 +140,11 @@ export function sanitizeStory(s) {
   if (!STAGES.includes(s.stage)) return null
   const chapter = Number.isInteger(s.chapter) ? Math.max(0, Math.min(20, s.chapter)) : 0
   const strs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 40) : [])
+  const flags = (o) => {
+    const out = {}
+    if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 20)) if (/^[a-zA-Z]{1,30}$/.test(k)) out[k] = v === true
+    return out
+  }
   let base = null
   if (s.base && typeof s.base === 'object') {
     base = {}
@@ -153,6 +158,7 @@ export function sanitizeStory(s) {
     seen: strs(s.seen),
     startZone: typeof s.startZone === 'string' ? s.startZone.slice(0, 40) : null,
     completed: strs(s.completed),
+    puzzles: flags(s.puzzles),
   }
 }
 

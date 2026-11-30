@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useGame } from '../../state/gameStore'
 import { BIN_DEFS } from '../../state/gameData'
+import { SITES, storySite } from '../../state/storySites'
 import { npcPositions, player, remotePlayers, view } from '../../state/sceneRegistry'
 import {
   BARN,
@@ -28,6 +29,7 @@ import {
   STANDS,
   TAPS,
   WORLD_HALF,
+  WORLD_MAX_Z,
   ZONES,
   type Rect,
 } from '../../state/world'
@@ -59,7 +61,7 @@ const MapStatic = memo(function MapStatic({ dot }: { dot: number }) {
         {/* Canyon Arch bridge */}
         <rect x={-3.5} y={82} width={7} height={14} fill="#a8a29e" />
         {/* Hall of Gears */}
-        <rect x={-31} y={103} width={14} height={10} fill="#64748b" rx={1} />
+        <rect x={-29} y={103} width={14} height={12} fill="#64748b" rx={1} />
         {/* Sunken Sanctuary Solarium */}
         <circle cx={0} cy={126} r={10} fill="#475569" stroke="#f59e0b" strokeWidth={0.6} />
         <rect x={-W} y={-W} width={16} height={W * 2} fill="#c9e8a8" />
@@ -148,6 +150,8 @@ function MapSvg({ big }: { big?: boolean }) {
             </g>
           ) : null,
         )}
+        {/* the story's next puzzle */}
+        {storySite.key && <circle cx={SITES[storySite.key].x} cy={SITES[storySite.key].z} r={1.8 * dot} fill="#facc15" stroke="#7c2d12" strokeWidth={0.6} className="animate-pulse" />}
         {/* you */}
         <g transform={`translate(${player.x} ${player.z}) rotate(${(-player.heading * 180) / Math.PI})`}>
           <path d={`M0 ${2.2 * dot} L${-1.5 * dot} ${-1.4 * dot} L0 ${-0.6 * dot} L${1.5 * dot} ${-1.4 * dot} Z`} fill="#facc15" stroke="#1e1b4b" strokeWidth={0.4} />
@@ -157,7 +161,7 @@ function MapSvg({ big }: { big?: boolean }) {
       {big &&
         ZONES.map((z) => {
           const cx = (Math.max(z.x0, -W) + Math.min(z.x1, W)) / 2
-          const cz = (Math.max(z.z0, -W) + Math.min(z.z1, W)) / 2
+          const cz = (Math.max(z.z0, -W) + Math.min(z.z1, WORLD_MAX_Z)) / 2
           const sx = k * (cx - cz)
           const sy = k * (cx + cz)
           const seen = s.visitedZones.includes(z.id)
@@ -222,6 +226,7 @@ const LEGEND = [
   ['#22d3ee', 'Leaking tap'],
   ['#facc15', 'Wasted lights (yellow house)'],
   ['#fbbf24', 'Eco-coin'],
+  ['#facc15', 'Story puzzle (large dot)'],
 ]
 
 export function BigMap() {

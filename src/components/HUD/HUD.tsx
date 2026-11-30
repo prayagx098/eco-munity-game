@@ -8,6 +8,7 @@ import { TaskPopup } from './TaskList'
 import { Toasts } from './Toasts'
 import { StoryBook, StoryDialog, StoryTracker } from './Story'
 import { CinematicOverlay } from './CinematicOverlay'
+import { PuzzleModal } from './PuzzleModal'
 import { HelpPopup } from './HelpCard'
 import { ChatPanel } from './ChatPanel'
 import { Captions, InteractPrompt, ZoneBanner } from './Prompts'
@@ -80,6 +81,7 @@ export function HUD() {
       <VoiceBar />
       <CinematicOverlay />
       <StoryBook />
+      <PuzzleModal />
       <StoryDialog />
       <Suspense fallback={null}>
       <ShopModal />

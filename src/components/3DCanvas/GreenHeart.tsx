@@ -1,25 +1,26 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { HEART_POS } from '../../state/world'
-import { CHAPTERS, useStory, triggerMeridianPillars } from '../../state/story'
+import { HEART_POS, WATCHER_OFFSETS } from '../../state/world'
+import { WATCHERS_SOLVED, watcherDials } from '../../state/storySites'
+import { CHAPTERS, useStory } from '../../state/story'
 import { Block, Sign3D } from './primitives'
-import { distToPlayer } from '../../state/sceneRegistry'
-import { sfx } from '../../audio/audio'
 
 const R = 0.95
 
-const GUARDIANS = [
-  { id: 'eagle', name: 'Eagle Pillar', emoji: '🦅', x: 0, z: -4.5, targetRot: 0 },
-  { id: 'turtle', name: 'Turtle Pillar', emoji: '🐢', x: 0, z: 4.5, targetRot: Math.PI },
-  { id: 'fox', name: 'Fox Pillar', emoji: '🦊', x: -4.5, z: 0, targetRot: Math.PI / 2 },
-  { id: 'owl', name: 'Owl Pillar', emoji: '🦉', x: 4.5, z: 0, targetRot: -Math.PI / 2 },
+/** same order as the dials in the Four Watchers puzzle */
+const WATCHERS = [
+  { id: 'eagle', name: 'Eagle', emoji: '🦅', at: WATCHER_OFFSETS[0] },
+  { id: 'turtle', name: 'Turtle', emoji: '🐢', at: WATCHER_OFFSETS[1] },
+  { id: 'fox', name: 'Fox', emoji: '🦊', at: WATCHER_OFFSETS[2] },
+  { id: 'owl', name: 'Owl', emoji: '🦉', at: WATCHER_OFFSETS[3] },
 ]
+/** turn (radians) that points a statue's +z face north, east, south, west */
+const YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2]
 
 /**
- * The Solar Meridian & Animal Guardian Pillars (Town Plaza)
- * Part of Thorne's archeological mystery. The 4 animal stone pillars can be rotated
- * to align with the meridian, unlocking the Meridian Sun-Disc.
+ * The Meridian pedestal and the Four Watchers in the plaza. The statues turn as the player turns them in
+ * the puzzle window, and the pedestal glows brighter with every chapter finished.
  */
 export function GreenHeart() {
   const crystal = useRef<THREE.Mesh>(null)
@@ -29,28 +30,20 @@ export function GreenHeart() {
   const cur = useRef(0)
   const gold = useRef(new THREE.Color('#f59e0b'))
   const grey = useRef(new THREE.Color('#64748b'))
-  const [rots, setRots] = useState([0.4, 1.2, 2.5, 0.8])
-
+  const heads = useRef<(THREE.Group | null)[]>([])
   const solved = useStory((s) => s.puzzles.meridianSolved)
-
-  const rotatePillar = (index: number) => {
-    sfx('switch')
-    setRots((prev) => {
-      const next = [...prev]
-      next[index] = (next[index] + Math.PI / 2) % (Math.PI * 2)
-      return next
-    })
-    // If player interacts with meridian or pillars, activate discovery
-    setTimeout(() => {
-      triggerMeridianPillars()
-    }, 400)
-  }
 
   useFrame(({ clock }, dt) => {
     const relics = useStory.getState().completed.length
     cur.current += (relics / 7 - cur.current) * Math.min(1, dt * 1.5)
     const k = cur.current
     const t = clock.elapsedTime
+    const facing = useStory.getState().puzzles.meridianSolved ? WATCHERS_SOLVED : watcherDials
+    heads.current.forEach((h, i) => {
+      if (!h) return
+      const turn = YAW[facing[i]] - h.rotation.y
+      h.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 6)
+    })
     if (crystal.current) {
       crystal.current.position.y = 1.9 + Math.sin(t * 1.4) * 0.12
       crystal.current.rotation.y = t * (0.4 + k * 0.6)
@@ -87,14 +80,7 @@ export function GreenHeart() {
       <Block position={[0, 1.15, 0]} size={[R * 1.5, 0.1, R * 1.5]} color="#475569" />
 
       {/* Floating Meridian Sun-Disc */}
-      <mesh
-        ref={crystal}
-        position={[0, 1.9, 0]}
-        castShadow
-        onClick={() => {
-          if (distToPlayer(HEART_POS[0], HEART_POS[1]) < 3.5) triggerMeridianPillars()
-        }}
-      >
+      <mesh ref={crystal} position={[0, 1.9, 0]} castShadow>
         <cylinderGeometry args={[0.55, 0.55, 0.12, 16]} />
         <meshStandardMaterial ref={mat} color="#64748b" emissive="#64748b" emissiveIntensity={0.2} roughness={0.2} metalness={0.7} />
       </mesh>
@@ -110,24 +96,28 @@ export function GreenHeart() {
       ))}
       <Sign3D text="☀️ The Solar Meridian" position={[0, 0.2, R + 0.02]} width={1.8} height={0.4} bg="#78350f" border="#fde047" />
 
-      {/* 4 Animal Guardian Pillars */}
-      {GUARDIANS.map((g, idx) => (
-        <group
-          key={g.id}
-          position={[g.x, 0, g.z]}
-          rotation={[0, rots[idx], 0]}
-          onClick={() => {
-            if (distToPlayer(HEART_POS[0] + g.x, HEART_POS[1] + g.z) < 3.0) rotatePillar(idx)
-          }}
-        >
-          <Block position={[0, 0.5, 0]} size={[0.7, 1.0, 0.7]} color="#78716c" tex="paving" texScale={1.2} />
-          <Block position={[0, 1.1, 0]} size={[0.85, 0.2, 0.85]} color="#57534e" />
-          {/* Guardian icon glyph */}
-          <mesh position={[0, 1.35, 0]}>
-            <boxGeometry args={[0.4, 0.4, 0.4]} />
-            <meshStandardMaterial color={solved ? '#f59e0b' : '#a8a29e'} emissive={solved ? '#b45309' : '#000000'} emissiveIntensity={0.4} />
-          </mesh>
-          <Sign3D text={`${g.emoji} ${g.name}`} position={[0, 0.35, 0.36]} width={1.1} height={0.3} bg="#292524" border="#d6d3d1" />
+      {/* The Four Watchers: the snout shows which way each one is looking */}
+      {WATCHERS.map((w, i) => (
+        <group key={w.id} position={[w.at[0], 0, w.at[1]]}>
+          <Block position={[0, 0.4, 0]} size={[0.6, 0.8, 0.6]} color="#78716c" tex="paving" texScale={1.2} />
+          <Block position={[0, 0.86, 0]} size={[0.72, 0.12, 0.72]} color="#57534e" />
+          <group ref={(g) => void (heads.current[i] = g)} position={[0, 1.15, 0]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.38, 0.42, 0.38]} />
+              <meshStandardMaterial color={solved ? '#f59e0b' : '#a8a29e'} emissive={solved ? '#b45309' : '#000000'} emissiveIntensity={0.4} />
+            </mesh>
+            <mesh position={[0, -0.04, 0.3]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <coneGeometry args={[0.12, 0.24, 8]} />
+              <meshStandardMaterial color="#57534e" />
+            </mesh>
+            {[-0.09, 0.09].map((x) => (
+              <mesh key={x} position={[x, 0.09, 0.2]}>
+                <boxGeometry args={[0.07, 0.07, 0.03]} />
+                <meshBasicMaterial color="#1c1917" />
+              </mesh>
+            ))}
+          </group>
+          <Sign3D text={`${w.emoji} ${w.name}`} position={[0, 0.4, 0.34]} width={0.7} height={0.24} bg="#292524" border="#d6d3d1" />
         </group>
       ))}
     </group>

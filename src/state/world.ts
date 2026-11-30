@@ -11,6 +11,13 @@ export const WORLD_MIN_X = -80
 export const WORLD_MAX_X = 80
 export const WORLD_MIN_Z = -80
 export const WORLD_MAX_Z = 145
+/** zones in the southern valley, which stays shut until the story opens its gate */
+export const VALLEY_ZONES = ['gears', 'sanctuary', 'canyon', 'ruins']
+/** the barrier across the arch bridge */
+export const GATE_BARRIER_Z = 82.8
+export const GATE_BARRIER = [-2.9, -1.7, 0, 1.7, 2.9].map((x) => ({ x, z: GATE_BARRIER_Z, r: 0.75 }))
+/** the Four Watchers around the plaza pedestal, as offsets from it */
+export const WATCHER_OFFSETS: [number, number][] = [[0, -2.8], [0, 2.8], [-2.8, 0], [2.8, 0]]
 
 export type XZ = [number, number]
 
@@ -562,7 +569,7 @@ export interface Zone extends Rect {
 
 /** First match wins, so put small zones before big ones */
 export const ZONES: Zone[] = [
-  { id: 'gears', name: 'Hall of Gears', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
+  { id: 'gears', name: 'Hall of Water Wheels', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
   { id: 'sanctuary', name: 'Sunken Sanctuary Solarium', emoji: '✨', x0: -22, x1: 22, z0: 116, z1: 138 },
   { id: 'canyon', name: 'The Canyon Pass', emoji: '⛰️', x0: -35, x1: 35, z0: 75, z1: 92 },
   { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: -75, x1: 75, z0: 92, z1: 145 },
@@ -766,6 +773,7 @@ export const OBSTACLE_CIRCLES: Circle[] = [
   { x: 52.5, z: 17, r: 0.9 }, // sandcastle
   { x: LEARNING_BOARD[0], z: LEARNING_BOARD[1], r: 0.5 },
   { x: HEART_POS[0], z: HEART_POS[1], r: 0.9 },
+  ...WATCHER_OFFSETS.map(([x, z]) => ({ x: HEART_POS[0] + x, z: HEART_POS[1] + z, r: 0.4 })),
   // entrance arch pillars
   ...[-2.1, 2.1].map((x) => ({ x, z: LEARNING_ARCH_Z, r: 0.45 })),
   { x: POND.x, z: POND.z, r: POND.r + 0.8 },
@@ -781,10 +789,13 @@ export const OBSTACLE_CIRCLES: Circle[] = [
   { x: -3.8, z: 96, r: 0.5 },
   { x: 3.8, z: 96, r: 0.5 },
   // Hall of Gears columns
-  { x: -28, z: 104, r: 0.8 },
-  { x: -28, z: 114, r: 0.8 },
-  { x: -16, z: 104, r: 0.8 },
-  { x: -16, z: 114, r: 0.8 },
+  { x: -27.5, z: 104.5, r: 0.55 },
+  { x: -27.5, z: 113.5, r: 0.55 },
+  { x: -16.5, z: 104.5, r: 0.55 },
+  { x: -16.5, z: 113.5, r: 0.55 },
+  // the stone colonnade along the valley avenue, and the ring of columns round the spring
+  ...[-8, -5, 5, 8].flatMap((x) => [100, 108, 116].map((z) => ({ x, z, r: 0.55 }))),
+  ...[0, 1, 2, 3, 4, 5].map((i) => ({ x: Math.cos((i / 6) * Math.PI * 2) * 7.5, z: 126 + Math.sin((i / 6) * Math.PI * 2) * 6.5, r: 0.65 })),
   // Solarium Core pedestal
   { x: 0, z: 126, r: 1.4 },
 ]
