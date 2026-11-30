@@ -62,6 +62,8 @@ const MapStatic = memo(function MapStatic({ dot }: { dot: number }) {
         <rect x={-3.5} y={82} width={7} height={14} fill="#a8a29e" />
         {/* Hall of Gears */}
         <rect x={-29} y={103} width={14} height={12} fill="#64748b" rx={1} />
+        {/* the sea cave */}
+        <rect x={46} y={20} width={2.5} height={7} fill="#57534e" />
         {/* Sunken Sanctuary Solarium */}
         <circle cx={0} cy={126} r={10} fill="#475569" stroke="#f59e0b" strokeWidth={0.6} />
         <rect x={-W} y={-W} width={16} height={W * 2} fill="#c9e8a8" />

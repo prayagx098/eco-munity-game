@@ -122,24 +122,19 @@ export interface Wallet {
   projects: Built[]
   /** projects that already paid their first-build reward */
   built: string[]
-  /** today's earnings, so every source has a daily limit */
+  /** Eco Bounty progress (never resets; the name is kept so saved games still load) */
   daily: Daily
   /** the show-off item floating beside your character (trophy, robot…) */
   show?: string
 }
 
 export interface Daily {
-  day: string
-  /** coins already paid today for sorting litter */
-  sortPaid: number
-  /** progress on each daily job */
+  /** progress towards the next tier of each bounty */
   prog: Record<string, number>
-  done: string[]
-  /** right quiz answers paid today */
-  quizPaid: number
+  /** how many tiers of each bounty have been completed */
+  tiers: Record<string, number>
 }
-export const todayKey = () => new Date().toDateString()
-export const freshDaily = (): Daily => ({ day: todayKey(), sortPaid: 0, prog: {}, done: [], quizPaid: 0 })
+export const freshDaily = (): Daily => ({ prog: {}, tiers: {} })
 
 import type { Built } from './projects'
 
@@ -155,7 +150,7 @@ export function loadWallet(): Wallet {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const w = JSON.parse(raw) as Wallet
-      return { coins: w.coins ?? 0, owned: w.owned ?? [], equipped: w.equipped ?? {}, base: w.base ?? null, paid: w.paid ?? [], inv: w.inv ?? {}, projects: (w.projects ?? []).map((p) => ({ ...p, pad: null })), built: w.built ?? [], show: typeof w.show === 'string' ? w.show : undefined, daily: w.daily && w.daily.day === todayKey() ? w.daily : freshDaily() }  // projects always start the game on the shelf
+      return { coins: w.coins ?? 0, owned: w.owned ?? [], equipped: w.equipped ?? {}, base: w.base ?? null, paid: w.paid ?? [], inv: w.inv ?? {}, projects: (w.projects ?? []).map((p) => ({ ...p, pad: null })), built: w.built ?? [], show: typeof w.show === 'string' ? w.show : undefined, daily: { prog: w.daily?.prog ?? {}, tiers: w.daily?.tiers ?? {} } }  // projects always start the game on the shelf
     }
   } catch {
     /* storage unavailable */

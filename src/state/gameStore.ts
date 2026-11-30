@@ -25,7 +25,7 @@ import { sfx, type SfxName } from '../audio/audio'
 import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet, type Cat, type Wallet } from './shop'
 import { PROJECT_BY_ID, type Program } from './projects'
 import { SITES, storySite } from './storySites'
-import { PROJECT_COINS, QUIZ_CAP, QUIZ_COIN, dailyOf, initEarning } from './earn'
+import { PROJECT_COINS, QUIZ_COIN, initEarning } from './earn'
 import { GOOD_BY_ID, READ_FACTS, pickMaterials, usedSlots } from './goods'
 
 /* ------------------------------------------------------------------ */
@@ -929,14 +929,7 @@ export const useGame = create<GameState>()((set, get) => {
         sfx('wrong')
         return 'wrong'
       }
-      const w = get().wallet
-      const daily = dailyOf(w)
-      if (daily.quizPaid < QUIZ_CAP) {
-        const wallet = { ...w, daily: { ...daily, quizPaid: daily.quizPaid + 1 } }
-        saveWallet(wallet)
-        set({ wallet })
-        get().addCoins(QUIZ_COIN, 'Right answer at the Learning Corner!')
-      } else sfx('correct')
+      get().addCoins(QUIZ_COIN, 'Right answer at the Learning Corner!')
       return 'right'
     },
     closeQuiz: () => set({ quiz: null }),

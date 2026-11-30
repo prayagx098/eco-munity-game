@@ -10,14 +10,13 @@ import { useSettings } from './settings'
 import { sfx } from '../audio/audio'
 
 /**
- * THE KEEPER OF THE QUIET SPRING
+ * THE LOST CHRONICLES OF THORNE: SECRETS OF THE SUNKEN SANCTUARY
  *
- * The mystery: thirty years ago Professor Arthur Thorne walked out of town, and everyone decided he had stolen
- * the "Heart of the Valley". Now the pond and wells are running low. By following his riddles, the player learns
- * what he really did: he looked after the spring that feeds the town, and left a trail so that someone who cares,
- * and does the work, could take over.
+ * Decades ago the environmental explorer Professor Arthur Thorne disappeared into the mountain ranges while
+ * seeking the Sunken Sanctuary of the Ancients, a lost civilization that lived in geothermal, solar and water
+ * harmony with zero emissions. The player follows his field journal through seven chapters.
  *
- * Every chapter has eco jobs first and then a puzzle that has to be worked out (see puzzles.ts).
+ * Every chapter has eco jobs and a puzzle that has to be worked out (see puzzles.ts).
  */
 
 export interface Line {
@@ -32,11 +31,11 @@ export interface Speaker {
 }
 
 export const SPEAKERS: Record<string, Speaker> = {
-  narrator: { name: 'Storyteller', emoji: '📜', color: '#d97706' },
-  thorne: { name: "Prof. Thorne's note", emoji: '✒️', color: '#f59e0b' },
-  rao: { name: 'Mrs. Rao', emoji: '👩‍🏫', color: '#c084fc' },
+  narrator: { name: 'Field Chronicle', emoji: '📜', color: '#d97706' },
+  thorne: { name: "Prof. Arthur Thorne's journal", emoji: '🧭', color: '#f59e0b' },
+  vance: { name: 'Dr. Evelyn Vance', emoji: '🔍', color: '#38bdf8' },
   joy: { name: 'Farmer Joy', emoji: '👨‍🌾', color: '#4ade80' },
-  ada: { name: 'Ms. Ada', emoji: '👩‍🔬', color: '#38bdf8' },
+  ada: { name: 'Ms. Ada', emoji: '👩‍🔬', color: '#22d3ee' },
   sam: { name: 'Ranger Sam', emoji: '🧢', color: '#a3e635' },
   lee: { name: 'Lifeguard Lee', emoji: '🛟', color: '#f87171' },
 }
@@ -79,161 +78,163 @@ export const initialPuzzleState: PuzzleState = {
 }
 
 export const PROLOGUE: Line[] = [
-      { who: 'narrator', text: "Eco-munity has a story the grown-ups do not like to tell, about a missing professor and a missing treasure." },
-      { who: 'rao', text: "{name}! I am so glad I found you. Something is wrong with our water, and I think it is tied to something that happened long ago." },
-      { who: 'rao', text: "I need someone who is good at noticing things and not afraid to get their hands dirty. Will you help me find out the truth?" },
+  { who: 'narrator', text: "Decades ago, the environmental explorer Professor Arthur Thorne walked into the mountain ranges to find the Sunken Sanctuary of the Ancients. He never came back." },
+  { who: 'vance', text: "{name}? I'm Dr. Evelyn Vance. I have searched for Thorne for years, and at last I have a lead. It starts right here, at CYBERSQUARE." },
+  { who: 'vance', text: "The Ancients ran a whole civilization on the heat of the earth, the light of the sun and the flow of water, with no smoke at all. Thorne believed we could learn how." },
+  { who: 'vance', text: "His trail is full of riddles and old machines. I need sharp eyes, a clear head and someone who will look after the places we search. Are you in?" },
 ]
 
 export const CHAPTERS: Chapter[] = [
   {
-    id: 'k1_satchel',
-    title: "The Man Who Vanished",
-    emoji: '🗄️',
-    relic: { name: "Thorne's Satchel", emoji: '🎒', color: '#d97706' },
+    id: 'ch1_journal',
+    title: "The Scholar's Secret",
+    emoji: '📓',
+    relic: { name: "Thorne's Field Journal", emoji: '📓', color: '#d97706' },
     intro: [
-      { who: 'rao', text: "{name}, look at the duck pond. It is lower than last week, and the old wells are dropping too. I have only seen this once before." },
-      { who: 'rao', text: "Thirty years ago Professor Thorne walked out of town. The same week, the Heart of the Valley went missing, and people decided he had stolen it." },
-      { who: 'rao', text: "I never believed that. His old desk still stands by the school porch, locked. Help tidy up around town first. Then we will try the lock." },
+      { who: 'vance', text: "Thorne's last postcard says: \"Where young scholars read, look beneath your feet.\" He meant the old library floorboards at CYBERSQUARE." },
+      { who: 'vance', text: "There is a hatch by the porch, buried in soot and rubbish. Clear it by sorting 5 pieces of litter, and let's see what is underneath." },
     ],
     objectives: [
-      { id: "sort", kind: "stat", stat: "sorted", n: 5, text: "Sort 5 pieces of litter", where: "Town Plaza and paths" },
-      { id: "desk", kind: "puzzle", puzzle: "deskInspected", text: "Open the lock on Thorne's desk", where: "By the school porch" },
+      { id: "sort", kind: "stat", stat: "sorted", n: 5, text: "Clear the soot and litter: sort 5 pieces", where: "Town Plaza and paths" },
+      { id: "desk", kind: "puzzle", puzzle: "deskInspected", text: "Open Thorne's secret study desk", where: "Floorboard hatch by the CYBERSQUARE porch" },
     ],
     outro: [
-      { who: 'narrator', text: "Inside the satchel lies a journal. Half of its pages have been torn out." },
-      { who: 'thorne', text: "If you are reading this, you opened my lock instead of breaking it. Good. They will call me a thief. Do not take my word that I am not. Follow me and see." },
-      { who: 'rao', text: "His handwriting... {name}, the next page shows four animals standing around our own plaza." },
+      { who: 'narrator', text: "The desk clicks open. Inside lies a leather journal, and on its first page, a diagram of the sun above the Town Plaza." },
+      { who: 'thorne', text: "The Ancients did not fight nature. They read it. Begin where four guardians watch the sun." },
+      { who: 'vance', text: "His Field Journal! {name}, thirty years of work, and you opened it." },
     ],
-    fact: "Rain is where nearly all our fresh water begins. It soaks into the ground and slowly feeds springs, wells and rivers.",
+    fact: "The Sun is a star. Its light powers the water cycle, feeds every plant and can make electricity with solar panels.",
     reward: 50,
   },
   {
-    id: 'k2_watchers',
-    title: "The Four Watchers",
-    emoji: '🧭',
-    relic: { name: "Meridian Sun-Disc", emoji: '☀️', color: '#eab308' },
+    id: 'ch2_meridian',
+    title: "The Sun-Dagger Meridian",
+    emoji: '☀️',
+    relic: { name: "The Meridian Sun-Disc", emoji: '☀️', color: '#eab308' },
     intro: [
-      { who: 'thorne', text: "Four Watchers stand in the plaza. They have been looking the wrong way ever since I turned them. Turned right, they will give back what they guard." },
-      { who: 'rao', text: "Their stone gears are stiff with dry dust. The old pipe under the plaza runs from the garden, so water the garden and the gears should loosen." },
+      { who: 'thorne', text: "Eagle, Turtle, Fox and Owl guard the plaza. Line their dials up with the noon sun, and the meridian will give up its disc." },
+      { who: 'vance', text: "Their gear tracks run under the plaza and they are bone dry. The old pipes come from the garden, so watering the crops will loosen them." },
     ],
     objectives: [
-      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Water 2 garden plots to loosen the gears", where: "Community Garden" },
-      { id: "pillars", kind: "puzzle", puzzle: "meridianSolved", text: "Turn the Four Watchers the right way", where: "Town Plaza" },
+      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Water 2 garden crops to loosen the gear tracks", where: "Community Garden" },
+      { id: "pillars", kind: "puzzle", puzzle: "meridianSolved", text: "Rotate the four stone guardians to match the sun", where: "Town Plaza" },
     ],
     outro: [
-      { who: 'narrator', text: "A bronze disc rises from the pedestal. Words are scratched into the back of it." },
-      { who: 'thorne', text: "I did take the key to the Heart of the Valley. Ask the oldest tree why." },
-      { who: 'rao', text: "So he DID take something... I need to know why. The oldest tree is out in the Pine Forest." },
+      { who: 'narrator', text: "A blade of sunlight falls across the pedestal, and the Meridian Sun-Disc rises out of the stone." },
+      { who: 'thorne', text: "The disc points north-east. There the Sentinel keeps the Astrolabe, deep among the pines." },
+      { who: 'vance', text: "A sun-dagger! The Ancients told the seasons with nothing but light and shadow." },
     ],
-    fact: "The sun rises in the east and sets in the west. People have used shadows to find directions and tell the time for thousands of years.",
+    fact: "At noon the sun is highest and shadows are shortest. In the northern part of the world those shadows point north.",
     reward: 60,
   },
   {
-    id: 'k3_tree',
-    title: "Ask the Oldest Tree",
-    emoji: '🌳',
-    relic: { name: "Jade Compass", emoji: '🧭', color: '#10b981' },
+    id: 'ch3_sentinel',
+    title: "The Sentinel of the Pines",
+    emoji: '🌲',
+    relic: { name: "The Jade Astrolabe", emoji: '🧭', color: '#10b981' },
     intro: [
-      { who: 'sam', text: "That old stone chest? Its roots have gripped it for as long as I have been a ranger. The soil here is thin and washing away." },
-      { who: 'sam', text: "Young trees would hold it together. Plant two saplings for me, {name}, and then see what the carvings on the chest want." },
+      { who: 'thorne', text: "Follow the roots north-east. The hollow Sentinel holds a stone chest, and it will not let go while the ground around it is starving." },
+      { who: 'sam', text: "He is right about the ground, {name}. These roots are squeezing that chest because the soil is washing away. Plant two saplings and give it something to hold." },
     ],
     objectives: [
-      { id: "trees", kind: "stat", stat: "trees", n: 2, text: "Plant 2 saplings to hold the soil", where: "Pine Forest" },
-      { id: "sentinel", kind: "puzzle", puzzle: "sentinelOpened", text: "Solve the carvings on the Old Tree's chest", where: "Pine Forest, north-east" },
+      { id: "trees", kind: "stat", stat: "trees", n: 2, text: "Plant 2 saplings to ease the root pressure", where: "Pine Forest" },
+      { id: "sentinel", kind: "puzzle", puzzle: "sentinelOpened", text: "Open the Sentinel Stone Chest", where: "Pine Forest, north-east" },
     ],
     outro: [
-      { who: 'thorne', text: "A company came to pipe our spring away and sell it. The paper they carried said whoever held the key held the water. So I took the key, and I ran." },
-      { who: 'thorne', text: "I could not prove it, and they were louder than me. Better to be called a thief than to let the town go dry." },
-      { who: 'sam', text: "He was not stealing from the town. He was keeping it safe FOR the town!" },
+      { who: 'narrator', text: "The roots loosen their grip and slide back. In the hollow chest rests a ring of green stone and brass: the Jade Astrolabe." },
+      { who: 'thorne', text: "The Astrolabe reads water the way sailors read stars. It says the old aqueduct still sleeps beneath the Duck Pond." },
+      { who: 'sam', text: "Would you look at that. The forest handed it over." },
     ],
     fact: "Tree roots hold soil in place and help rain soak into the ground, instead of rushing away over the surface.",
     reward: 70,
   },
   {
-    id: 'k4_gate',
-    title: "The Water Gate",
-    emoji: '💧',
-    relic: { name: "Aqueduct Key", emoji: '🗝️', color: '#06b6d4' },
+    id: 'ch4_sluice',
+    title: "The Submerged Sluice",
+    emoji: '🗝️',
+    relic: { name: "The Sunken Aqueduct Key", emoji: '🗝️', color: '#06b6d4' },
     intro: [
-      { who: 'ada', text: "This map shows an old water channel running from the duck pond all the way south. Its gate has not moved in years." },
-      { who: 'ada', text: "Rubbish in the pond is blocking the intake, and a leaking tap is wasting the pressure. Fix both, then try the gate." },
+      { who: 'thorne', text: "The Ancients moved water with nothing but gravity. Their sluice at the pond weir still works, if the water can reach it." },
+      { who: 'ada', text: "It can't. Sunken rubbish has jammed the weir, and a leaking tap is stealing the pressure. Fix both, then try the bronze lever." },
     ],
     objectives: [
-      { id: "pond", kind: "stat", stat: "pondCleaned", n: 2, text: "Fish 2 pieces of rubbish out of the pond", where: "Duck Pond Park" },
+      { id: "pond", kind: "stat", stat: "pondCleaned", n: 2, text: "Clear 2 pieces of sunken rubbish from the pond", where: "Duck Pond Park" },
       { id: "tap", kind: "stat", stat: "tapsFixed", n: 1, text: "Fix 1 leaking tap", where: "Around town" },
-      { id: "sluice", kind: "puzzle", puzzle: "sluiceOpened", text: "Open the old water gate", where: "North-east of the duck pond" },
+      { id: "sluice", kind: "puzzle", puzzle: "sluiceOpened", text: "Free the bronze sluice lever and pull it", where: "Duck Pond weir" },
     ],
     outro: [
-      { who: 'narrator', text: "Behind the gate, dry in a tin box, are a heavy key and a child's drawing of a girl with two plaits." },
-      { who: 'rao', text: "...I drew that. I was eleven. I saw him leave that night, walking south. He asked me to say nothing about the key." },
-      { who: 'rao', text: "He said: wait for someone who does the work, not someone who only wants the treasure. I have waited thirty years, {name}." },
+      { who: 'narrator', text: "The lever swings. Clear water pours through the stone aqueduct for the first time in decades, and washes a bronze key out of its hiding place." },
+      { who: 'thorne', text: "If water runs again, take the Key to the eastern sea. My map to the valley is not written in ink." },
+      { who: 'ada', text: "No pump, no engine, no fuel. Just a slope and a very clever design." },
     ],
-    fact: "A dripping tap can waste thousands of litres of water in a year. A small fix saves a lot.",
+    fact: "Gravity-fed aqueducts carried fresh water to ancient cities without pumps or fuel.",
     reward: 80,
   },
   {
-    id: 'k5_light',
-    title: "The Map Made of Light",
-    emoji: '🪞',
-    relic: { name: "Glyph Tablet", emoji: '🪨', color: '#f97316' },
+    id: 'ch5_mirror',
+    title: "The Sea-Cave Catacombs",
+    emoji: '🪨',
+    relic: { name: "The Canyon Glyph Tablet", emoji: '🪨', color: '#f97316' },
     intro: [
-      { who: 'rao', text: "The next page says his map to the valley is hidden where it can only be read by sunlight. He always did love the beach." },
-      { who: 'lee', text: "Bronze mirrors by the sandcastle? I thought they were old junk! Ride over on a bike or scooter, no engine smoke on my beach." },
+      { who: 'thorne', text: "In the sea cave at Sunset Beach my glyphs sleep in the dark. Wake them with sunlight, never with fire." },
+      { who: 'lee', text: "A cave on my beach with a big bronze reflector out front? I thought it was junk! Ride over on a cycle or scooter, no engine smoke by the sea." },
     ],
     objectives: [
-      { id: "ride", kind: "stat", stat: "rode", n: 1, text: "Ride a bike, scooter or solar cart", where: "Any purple vehicle stand" },
+      { id: "ride", kind: "stat", stat: "rode", n: 1, text: "Ride a Solar Cycle or Scooter", where: "Any purple vehicle stand" },
       { id: "beach", kind: "zone", zone: "beach", text: "Travel to Sunset Beach", where: "East side of town" },
-      { id: "mirror", kind: "puzzle", puzzle: "beachMirrorAligned", text: "Aim the mirrors so light reaches the stone", where: "South end of Sunset Beach" },
+      { id: "mirror", kind: "puzzle", puzzle: "beachMirrorAligned", text: "Align the bronze reflector with the sea cave", where: "Sea cave, south end of Sunset Beach" },
     ],
     outro: [
-      { who: 'narrator', text: "Where the beam lands, lines glow on a stone tablet: a path past Whispering Woods, a gate, a bridge, and a valley." },
-      { who: 'lee', text: "All that from sunlight and a few mirrors. Not one battery!" },
+      { who: 'narrator', text: "Sunlight pours into the sea cave. Glyphs blaze to life along the wall, and a carved tablet slides out of the rock." },
+      { who: 'thorne', text: "The Tablet opens the Monolith at the Canyon Pass, south beyond Whispering Woods. I crossed there once. I did not hurry back." },
+      { who: 'vance', text: "\"I did not hurry back\"... {name}, he found it. He really found it!" },
     ],
     fact: "Mirrors and light tubes can carry daylight into dark rooms, so lamps can stay switched off during the day.",
     reward: 90,
   },
   {
-    id: 'k6_valley',
-    title: "The Valley Nobody Visits",
+    id: 'ch6_canyon',
+    title: "Crossing into The Ancient Valley",
     emoji: '⛰️',
-    relic: { name: "Core Keystone", emoji: '💎', color: '#8b5cf6' },
+    relic: { name: "The Core Keystone", emoji: '💎', color: '#8b5cf6' },
     intro: [
-      { who: 'rao', text: "The path runs south, past Whispering Woods, to a gate that has been shut all my life. Take the tablet. I will be listening on the radio." },
-      { who: 'thorne', text: "Past the gate lie my water wheels. They decide where every bucket goes. Greedy settings drained this valley once. Share fairly." },
+      { who: 'vance', text: "This is it: the Great Canyon Pass. No one has crossed since Thorne. I'll stay with you on the radio." },
+      { who: 'thorne', text: "The Monolith lowers the bridge for those who understand which powers last. Beyond it, the Hall of Gears guards the Keystone." },
     ],
     objectives: [
-      { id: "canyon", kind: "zone", zone: "canyon", text: "Walk south to the Canyon Pass", where: "Past Whispering Woods" },
-      { id: "gate", kind: "puzzle", puzzle: "canyonGateUnlocked", text: "Solve the Valley Gate", where: "In front of the stone bridge" },
-      { id: "gears", kind: "puzzle", puzzle: "gearsSolved", text: "Share the water fairly at the Water Wheels", where: "West of the valley avenue" },
+      { id: "canyon", kind: "zone", zone: "canyon", text: "Journey south to the Great Canyon Pass", where: "Past Whispering Woods" },
+      { id: "gate", kind: "puzzle", puzzle: "canyonGateUnlocked", text: "Set the Glyph Tablet in the Monolith to lower the bridge", where: "Canyon Gate Monolith" },
+      { id: "gears", kind: "puzzle", puzzle: "gearsSolved", text: "Balance the twin pressure plates", where: "Hall of Gears, in the Ancient Valley" },
     ],
     outro: [
-      { who: 'narrator', text: "The wheels turn. Under the floor, water starts to move, and a gem rises from the middle of the hall." },
-      { who: 'rao', text: "I can hear it over the radio! {name}, the pond just stopped falling. One more step: the spring itself is at the heart of the valley." },
+      { who: 'narrator', text: "Both plates settle level. The great stone gears turn, and the Core Keystone rises into the light." },
+      { who: 'thorne', text: "I carried the Keystone as far as the Solarium once. The core would not wake for one tired man. I put it back for whoever came next." },
+      { who: 'vance', text: "For whoever came next... that's you, {name}. The Sanctuary is straight ahead." },
     ],
-    fact: "Sun, wind, moving water and heat from inside the Earth are renewable: nature keeps supplying them. Coal, oil and gas can run out.",
+    fact: "Gears pass turning force from one wheel to another. For centuries, falling water turned gears to grind grain and run workshops.",
     reward: 120,
   },
   {
-    id: 'k7_spring',
-    title: "The Keeper of the Quiet Spring",
-    emoji: '⛲',
-    relic: { name: "Heart of the Valley", emoji: '💚', color: '#22c55e' },
+    id: 'ch7_solarium',
+    title: "Awakening the Sunken Sanctuary",
+    emoji: '✨',
+    relic: { name: "The Solarium Core", emoji: '✨', color: '#ec4899' },
     intro: [
-      { who: 'thorne', text: "You have come to the Heart of the Valley. Perhaps you expected gold." },
-      { who: 'thorne', text: "Place the keystone, then answer me. The spring will only wake for a keeper." },
+      { who: 'thorne', text: "Heat from below, light from above, water between. Place the Keystone and show that you understand all three." },
+      { who: 'vance', text: "The grand courtyard, right at the heart of the ruins. Step in, {name}." },
     ],
     objectives: [
-      { id: "sanctuary", kind: "zone", zone: "sanctuary", text: "Enter the Sunken Sanctuary", where: "South end of the valley" },
-      { id: "core", kind: "puzzle", puzzle: "solariumCoreActivated", text: "Make the Keeper's Promise", where: "The stone basin in the middle" },
+      { id: "sanctuary", kind: "zone", zone: "sanctuary", text: "Enter the Sunken Sanctuary courtyard", where: "Heart of the Ancient Valley" },
+      { id: "core", kind: "puzzle", puzzle: "solariumCoreActivated", text: "Place the Keystone on the Solarium Core Pedestal", where: "Centre of the courtyard" },
     ],
     outro: [
-      { who: 'narrator', text: "Water leaps from the stones and runs north toward town. The Heart of the Valley was never gold. It is the spring, and beside it, jars of seeds saved from every plant that grew here." },
-      { who: 'narrator', text: "Under the last jar is a letter. Its stamp is from this spring." },
-      { who: 'thorne', text: "I am old now, and teaching another town to care for its water. I came back when I could, but my knees will not manage that road again. I hoped somebody would come." },
-      { who: 'rao', text: "He is alive... and he was never a thief. We will tell the whole town, and then we will write back to him." },
-      { who: 'rao', text: "{name}, a spring needs keepers. I know where we can find the first one." },
+      { who: 'narrator', text: "The Keystone locks home. Brass and jade rings spin, geothermal geysers leap from the stone, and clean light rolls across the whole valley." },
+      { who: 'narrator', text: "Behind a loose stone in the pedestal waits one last page, written in an unsteady hand." },
+      { who: 'thorne', text: "If the rings are turning, then someone did what I could not do alone. I did not die in these mountains. I stayed for years and mended what I could, then walked on to the next dry valley." },
+      { who: 'thorne', text: "Do not guard this place like treasure. Open it. Teach it. A sanctuary that only one person knows is already lost." },
+      { who: 'vance', text: "He was never lost. He was working. And now the whole town is going to hear how this was done, starting with you, {name}." },
     ],
-    fact: "Looking after water, soil and seeds is not a one-time rescue. It is small jobs, done again and again, by many people.",
+    fact: "Geothermal power uses heat from inside the Earth. It works day and night, in any weather, with very little pollution.",
     reward: 250,
   },
 ]
@@ -304,10 +305,13 @@ export const useStory = create<StoryState>()((set, get) => ({
     if (get().puzzles[key]) return
     const def = PUZZLES[key]
     const site = SITES[key]
-    set((s) => ({ openPuzzle: null, puzzles: { ...s.puzzles, [key]: true } }))
-    sfx('fanfare')
+    const shot = site.shot ?? [site.x, 1.2, site.z]
     const calm = useSettings.getState().access.reducedMotion
-    triggerCinematic([site.x, 1.4, site.z], [4, 3, 4], calm ? 1.6 : 3.6, def.solvedTitle, def.solvedText, () => queueMicrotask(tick))
+    // the close-up must be running before the puzzle counts as solved, so the story dialogue waits for it
+    triggerCinematic(shot, [5, 3.6, 5], calm ? 1.8 : (site.seconds ?? 4.2), def.solvedTitle, def.solvedText, () => queueMicrotask(tick))
+    set((s) => ({ openPuzzle: null, puzzles: { ...s.puzzles, [key]: true } }))
+    sfx('discover')
+    sfx('fanfare')
   },
 }))
 
@@ -506,7 +510,7 @@ function syncWorld() {
   storySite.key = key
   storySite.locked = key ? blockerFor(ch, key) : null
 
-  const open = st.puzzles.canyonGateUnlocked || st.completed.includes('k6_valley')
+  const open = st.puzzles.canyonGateUnlocked || st.completed.includes('ch6_canyon')
   // only raise the barrier while the player is on the town side, so nobody gets trapped in the valley
   const shut = !open && player.z < GATE_BARRIER_Z - 1.2
   GATE_BARRIER.forEach((c, i) => {

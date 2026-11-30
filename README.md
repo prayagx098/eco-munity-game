@@ -80,6 +80,13 @@ On tablets an on-screen D-pad and action buttons appear, and you can pinch to zo
 | ⚽ CYBERSQUARE school football | The school behind Maple Street has one gate in its north wall and a walkway around a big pitch. Walk into the ball to dribble it or press E to kick, and score between the posts. The ball can be taken out of the gate |
 | 🐶 The town dog | Walk up and press E to make friends; then it follows you |
 
+## 📜 Story: The Lost Chronicles of Thorne
+
+Seven chapters, each with eco jobs and a puzzle, following Professor Thorne's journal (**J**) to the Sunken
+Sanctuary. A golden light and a large dot on the map mark the next puzzle. The valley south of Whispering Woods
+opens when the bridge is lowered in chapter 6. Story text is in `src/state/story.ts`; clues and answers are in
+`src/state/puzzles.ts`.
+
 ## Social features
 
 - **Proximity chat:** walk up to another player (another tab) and press C. Messages show in a chat panel and

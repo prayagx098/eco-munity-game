@@ -32,7 +32,7 @@ export function StoryTracker() {
         <span className="text-base leading-none">{ch.emoji}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-[9px] font-bold tracking-wide text-amber-300 uppercase">
-            Chapter {chapter + 1}/{CHAPTERS.length} · {completed}/{CHAPTERS.length} finds
+            Chapter {chapter + 1}/{CHAPTERS.length} · {completed}/{CHAPTERS.length} relics
           </span>
           <span className="block truncate text-xs font-bold text-white">{ch.title}</span>
         </span>
@@ -156,7 +156,7 @@ export function StoryDialog() {
   )
 }
 
-/** Thorne's Field Journal: Ancient relics, illustrated notes, and clues */
+/** Thorne's Field Journal: a leather book of parchment pages, with the relics, his clues and the trophy */
 export function StoryBook() {
   const open = useStory((s) => s.bookOpen)
   const setBook = useStory((s) => s.setBook)
@@ -180,123 +180,106 @@ export function StoryBook() {
           onClick={() => setBook(false)}
         >
           <motion.div
-            initial={{ scale: 0.94, y: 10 }}
-            animate={{ scale: 1, y: 0 }}
+            initial={{ scale: 0.94, y: 10, rotateX: 12 }}
+            animate={{ scale: 1, y: 0, rotateX: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[85vh] w-[min(94vw,32rem)] flex-col overflow-hidden rounded-2xl p-4 shadow-2xl sm:rounded-3xl border-2 border-amber-600/40 bg-stone-900 text-stone-100 font-serif"
+            role="dialog"
+            aria-label="Thorne's Field Journal"
+            className="journal-leather flex max-h-[88vh] w-[min(94vw,34rem)] flex-col rounded-2xl p-2.5 shadow-2xl sm:p-3.5"
           >
-            {/* Header */}
-            <div className="mb-2 flex items-center justify-between border-b border-amber-600/30 pb-2">
-              <div>
-                <h2 className="text-lg font-bold sm:text-xl text-amber-300 flex items-center gap-2">
-                  <span>📜</span> Thorne's Journal
-                </h2>
-                <div className="text-[11px] font-sans text-stone-400">
-                  The Keeper of the Quiet Spring · {completed.length}/{CHAPTERS.length} finds ·{' '}
+            {/* cover title */}
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <h2 className="font-serif text-base font-bold tracking-wide text-amber-200 sm:text-xl">📓 The Lost Chronicles of Thorne</h2>
+                <div className="text-[11px] text-amber-100/70">
+                  Secrets of the Sunken Sanctuary · {completed.length}/{CHAPTERS.length} relics ·{' '}
                   {saved === 'offline' ? '⚠️ offline mode' : saved === 'error' ? '⚠️ save error' : saved === 'saving' || saved === 'loading' ? '☁️ saving…' : '☁️ synced'}
                 </div>
               </div>
-              <button
-                onClick={() => setBook(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-stone-400 hover:bg-stone-800"
-              >
+              <button onClick={() => setBook(false)} aria-label="Close journal" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-amber-100/70 hover:bg-black/20">
                 ✕
               </button>
             </div>
 
-            {/* Relic collection row */}
-            <div className="mb-2 flex items-center justify-center gap-2 rounded-xl bg-stone-950 py-2 border border-stone-800">
-              {CHAPTERS.map((c) => {
-                const has = completed.includes(c.id)
-                return (
-                  <span
-                    key={c.id}
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-lg transition-all ${
-                      has ? 'shadow-[0_0_12px] ring-2 ring-amber-300 scale-105' : 'opacity-25 grayscale'
-                    }`}
-                    style={{ background: c.relic.color, boxShadow: has ? `0 0 14px ${c.relic.color}` : undefined }}
-                    title={c.relic.name}
-                  >
-                    {c.relic.emoji}
-                  </span>
-                )
-              })}
+            <div className="journal-page flex min-h-0 flex-1 flex-col rounded-lg p-2.5 sm:p-3.5">
+              {/* relic collection */}
+              <div className="mb-2 grid grid-cols-7 gap-1 border-b border-dashed border-amber-900/40 pb-2">
+                {CHAPTERS.map((c) => {
+                  const has = completed.includes(c.id)
+                  return (
+                    <div key={c.id} className="flex flex-col items-center gap-0.5 text-center" title={has ? c.relic.name : 'Not found yet'}>
+                      <span
+                        className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-lg ${has ? 'border-amber-900' : 'border-dashed border-amber-900/35 opacity-45 grayscale'}`}
+                        style={has ? { background: c.relic.color, boxShadow: `0 0 10px ${c.relic.color}` } : undefined}
+                      >
+                        {has ? c.relic.emoji : '?'}
+                      </span>
+                      <span className="hidden text-[9px] leading-tight text-amber-950/75 sm:block">{has ? c.relic.name.replace(/^The /, '') : '···'}</span>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                {finished && (
+                  <div className="mb-2.5 rounded-lg border-4 border-double border-amber-700 bg-amber-100/70 p-3 text-center">
+                    <div className="text-4xl">🏆</div>
+                    <div className="font-serif text-base font-extrabold tracking-widest text-amber-900 uppercase">Master Explorer Trophy</div>
+                    <div className="handwritten mt-1 text-sm text-amber-950">
+                      Awarded to <b>{name}</b>, who found all seven relics and woke the Sunken Sanctuary.
+                    </div>
+                  </div>
+                )}
+
+                <ul className="space-y-2.5">
+                  {CHAPTERS.map((c, i) => {
+                    const done = completed.includes(c.id)
+                    const current = !finished && i === chapter
+                    if (!done && !current)
+                      return (
+                        <li key={c.id} className="flex items-center gap-2 px-1 text-xs text-amber-950/45">
+                          <span>🔒</span>
+                          <span className="font-serif">Chapter {i + 1} · pages stuck together</span>
+                        </li>
+                      )
+                    // Thorne's own words: the clue that opens the chapter, and what he wrote once it was solved
+                    const notes = [...c.intro, ...(done ? c.outro : [])].filter((l) => l.who === 'thorne')
+                    return (
+                      <li key={c.id} className={`rounded-md p-2 ${current ? 'border-2 border-amber-800/60 bg-amber-200/45' : 'border-b border-amber-900/20'}`}>
+                        <div className="flex items-center justify-between gap-2 font-serif text-sm font-bold text-amber-950">
+                          <span>
+                            {c.emoji} Chapter {i + 1}: {c.title}
+                          </span>
+                          {done && <span className="shrink-0 -rotate-6 rounded border-2 border-emerald-800 px-1 text-[9px] font-extrabold tracking-widest text-emerald-800">SOLVED</span>}
+                        </div>
+                        {notes.map((l) => (
+                          <p key={l.text} className="handwritten mt-1 text-[13px] leading-snug text-indigo-950">“{l.text}”</p>
+                        ))}
+                        {done ? (
+                          <p className="mt-1 text-[11px] text-emerald-900">💡 <b>Field note:</b> {c.fact}</p>
+                        ) : (
+                          <ul className="mt-1.5 space-y-0.5 text-[11px] text-amber-950">
+                            {c.objectives.map((o) => (
+                              <li key={o.id}>
+                                ▫️ {o.text}
+                                {o.where && <span className="text-amber-900/70"> ({o.where})</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
             </div>
 
-            {/* Certificate if finished */}
-            {finished && (
-              <div className="mb-2 rounded-xl border-2 border-amber-400 bg-gradient-to-br from-amber-950/80 to-stone-900 p-3 text-center shadow-inner">
-                <div className="text-3xl">🏆</div>
-                <div className="text-sm font-extrabold text-amber-300 tracking-wide uppercase font-sans">
-                  Keeper of the Quiet Spring
-                </div>
-                <div className="text-xs text-stone-300 mt-0.5">
-                  <b>{name}</b> found the truth about Professor Thorne, woke the Quiet Spring and became its newest keeper.
-                </div>
-              </div>
-            )}
-
-            {/* Chapters list */}
-            <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 font-sans">
-              {CHAPTERS.map((c, i) => {
-                const done = completed.includes(c.id)
-                const current = !finished && i === chapter
-                const locked = !done && !current
-                return (
-                  <li
-                    key={c.id}
-                    className={`flex items-start gap-2.5 rounded-xl p-2.5 border transition-all ${
-                      done
-                        ? 'bg-stone-800/80 border-emerald-600/40 text-stone-200'
-                        : current
-                        ? 'bg-amber-950/40 border-amber-400 ring-1 ring-amber-400'
-                        : 'bg-stone-950/50 border-stone-800 opacity-50'
-                    }`}
-                  >
-                    <span className="text-2xl mt-0.5">{locked ? '🔒' : c.emoji}</span>
-                    <div className="min-w-0 flex-1 leading-tight">
-                      <div className="text-xs font-bold text-amber-200 flex items-center justify-between">
-                        <span>
-                          Chapter {i + 1}: {c.title}
-                        </span>
-                        {done && <span className="text-emerald-400 font-bold text-xs">✓ SOLVED</span>}
-                      </div>
-                      {!locked && (
-                        <div className="mt-1 text-[11px] text-stone-300 space-y-0.5">
-                          {done ? (
-                            <>
-                              {/* what this chapter revealed stays readable, so the mystery can be pieced together */}
-                              {c.outro
-                                .filter((l) => l.who === 'thorne')
-                                .map((l) => (
-                                  <div key={l.text} className="font-serif text-amber-100 italic">✒️ “{l.text}”</div>
-                                ))}
-                              <div className="font-serif text-emerald-300/90">💡 <b>Keeper's note:</b> {c.fact}</div>
-                            </>
-                          ) : (
-                            c.objectives.map((o) => (
-                              <div key={o.id} className="flex items-center gap-1">
-                                <span className="text-amber-400">•</span>
-                                <span>{o.text}</span>
-                                {o.where && <span className="text-stone-400">({o.where})</span>}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-
-            {/* Restart footer */}
-            <div className="mt-2 flex justify-end font-sans">
+            <div className="mt-1.5 flex justify-end px-1">
               {confirm ? (
-                <span className="flex items-center gap-1.5 text-[11px] text-stone-400">
-                  Restart the story from chapter 1?
+                <span className="flex items-center gap-1.5 text-[11px] text-amber-100/80">
+                  Restart the chronicle from chapter 1?
                   <button
-                    className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white hover:bg-rose-500"
+                    className="rounded bg-rose-700 px-2 py-0.5 font-bold text-white hover:bg-rose-600"
                     onClick={() => {
                       restart()
                       setConfirm(false)
@@ -304,19 +287,13 @@ export function StoryBook() {
                   >
                     Yes
                   </button>
-                  <button
-                    className="rounded bg-stone-700 px-2 py-0.5 font-bold text-white hover:bg-stone-600"
-                    onClick={() => setConfirm(false)}
-                  >
+                  <button className="rounded bg-black/30 px-2 py-0.5 font-bold text-white" onClick={() => setConfirm(false)}>
                     No
                   </button>
                 </span>
               ) : (
-                <button
-                  className="text-[11px] font-semibold text-stone-500 hover:text-stone-300"
-                  onClick={() => setConfirm(true)}
-                >
-                  ↺ Restart story
+                <button className="text-[11px] font-semibold text-amber-100/50 hover:text-amber-100" onClick={() => setConfirm(true)}>
+                  ↺ Restart chronicle
                 </button>
               )}
             </div>

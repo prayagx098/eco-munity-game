@@ -36,7 +36,7 @@ export function CinematicOverlay() {
           >
             <div className="flex items-center gap-2 text-amber-300 font-mono text-[11px] uppercase tracking-widest">
               <span className="inline-block w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-              <span>Discovery</span>
+              <span>Ancient Discovery</span>
             </div>
             <button
               onClick={skip}
@@ -53,10 +53,10 @@ export function CinematicOverlay() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ delay: 0.2, duration: 0.4 }}
-              className="self-center text-center px-6 py-3 rounded-2xl bg-slate-950/70 border border-amber-400/40 shadow-2xl backdrop-blur-sm max-w-lg mx-4"
+              className="mt-auto mb-4 self-center text-center px-6 py-3 rounded-2xl bg-slate-950/75 border border-amber-400/40 shadow-2xl backdrop-blur-sm max-w-lg mx-4"
             >
               <div className="text-[10px] uppercase font-bold tracking-widest text-amber-300">
-                ✦ Puzzle Solved ✦
+                ✦ Artifact Discovered ✦
               </div>
               <h2 className="text-lg sm:text-2xl font-extrabold text-white tracking-wide mt-0.5 drop-shadow">
                 {title}
@@ -78,7 +78,7 @@ export function CinematicOverlay() {
             className="w-full bg-slate-950/85 backdrop-blur-xs flex items-center justify-center"
           >
             <span className="text-[11px] text-white/40 tracking-wider">
-              The Keeper of the Quiet Spring
+              The Lost Chronicles of Thorne
             </span>
           </motion.div>
         </div>

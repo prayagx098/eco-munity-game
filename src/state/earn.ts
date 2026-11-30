@@ -3,7 +3,7 @@
  * Tasks and sorting are continuous and task-driven so players can freely earn coins
  * anytime for projects, outfits, vehicles, and campus upgrades without artificial 24-hour locks.
  */
-import { freshDaily, saveWallet, todayKey, type Daily, type Wallet } from './shop'
+import { saveWallet, type Daily, type Wallet } from './shop'
 
 export interface EcoJob {
   id: string
@@ -25,7 +25,6 @@ export const ECO_JOBS: EcoJob[] = [
 /** coins per correctly sorted item - uncapped continuous earning */
 export const SORT_COIN = 1
 export const QUIZ_COIN = 4
-export const QUIZ_CAP = 999999
 /** first time a project is built: coins by level */
 export const PROJECT_COINS: Record<number, number> = { 1: 15, 2: 25, 3: 40 }
 
@@ -36,9 +35,9 @@ interface Store {
   subscribe: (fn: (s: { stats: Stats }) => void) => void
 }
 
-/** the wallet earnings object (kept continuous) */
+/** bounty progress and tiers (carries on from day to day) */
 export function dailyOf(w: Wallet): Daily {
-  return w.daily && w.daily.day === todayKey() ? w.daily : freshDaily()
+  return { prog: w.daily?.prog ?? {}, tiers: w.daily?.tiers ?? {} }
 }
 
 /** watch the player's stats and pay out eco jobs and per-item cleanup coins continuously */
@@ -54,17 +53,14 @@ export function initEarning(store: Store) {
       return
     }
     const st = store.getState()
-    let daily = { ...dailyOf(st.wallet), prog: { ...dailyOf(st.wallet).prog }, done: [...dailyOf(st.wallet).done] }
+    const saved = dailyOf(st.wallet)
+    const daily = { prog: { ...saved.prog }, tiers: { ...saved.tiers } }
     let pay = 0
     const notes: string[] = []
 
     // 1 coin for each litter item put in the right bin - uncapped continuous earning!
     const sorted = delta('sorted')
-    if (sorted > 0) {
-      const c = sorted * SORT_COIN
-      daily.sortPaid = (daily.sortPaid ?? 0) + c
-      pay += c
-    }
+    if (sorted > 0) pay += sorted * SORT_COIN
 
     // Continuous repeatable Eco Bounties (no 24h day-locks)
     for (const job of ECO_JOBS) {
@@ -78,7 +74,8 @@ export function initEarning(store: Store) {
         const times = Math.floor(updated / job.target)
         pay += job.coins * times
         daily.prog[job.id] = updated % job.target
-        notes.push(`${job.emoji} ${job.label} +${job.coins * times} 🪙`)
+        daily.tiers[job.id] = (daily.tiers[job.id] ?? 0) + times
+        notes.push(`${job.emoji} Tier ${daily.tiers[job.id]} done: ${job.label} +${job.coins * times} 🪙`)
       } else {
         daily.prog[job.id] = updated
       }
@@ -91,7 +88,3 @@ export function initEarning(store: Store) {
     if (notes.length) st.addCoins(0, notes.join(' · '), false)
   })
 }
-
-/** Export alias for backwards compatibility */
-export const DAILY_JOBS = ECO_JOBS
-export { todayKey }

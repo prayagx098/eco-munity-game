@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useGame } from '../../state/gameStore'
 import { useUI } from '../../state/ui'
-import { DAILY_JOBS, dailyOf } from '../../state/earn'
+import { ECO_JOBS, dailyOf } from '../../state/earn'
 
 /** Small icon button with a done/total badge; opens the tasks popup */
 export function TaskButton() {
@@ -77,13 +77,18 @@ export function TaskPopup() {
                 <div className="text-[11px] font-medium text-emerald-600">Continuous Repeatable</div>
               </div>
               <ul className="space-y-1">
-                {DAILY_JOBS.map((j) => {
+                {ECO_JOBS.map((j) => {
                   const p = daily.prog[j.id] ?? 0
+                  const tier = (daily.tiers[j.id] ?? 0) + 1
                   return (
                     <li key={j.id} className="flex items-center gap-2 text-[13px] font-medium text-slate-700">
                       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-emerald-400 bg-emerald-50 text-[10px] text-emerald-700 font-bold">⚡</span>
-                      <span className="flex-1 text-slate-700">
+                      <span className="min-w-0 flex-1 text-slate-700">
                         {j.emoji} {j.label}
+                        <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-800">Tier {tier}</span>
+                        <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-slate-100">
+                          <span className="block h-full bg-emerald-400 transition-all" style={{ width: `${(p / j.target) * 100}%` }} />
+                        </span>
                       </span>
                       <span className="text-[11px] font-semibold text-emerald-700 tabular-nums">
                         {p}/{j.target} · +{j.coins}🪙

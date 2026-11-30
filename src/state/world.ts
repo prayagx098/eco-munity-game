@@ -569,7 +569,7 @@ export interface Zone extends Rect {
 
 /** First match wins, so put small zones before big ones */
 export const ZONES: Zone[] = [
-  { id: 'gears', name: 'Hall of Water Wheels', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
+  { id: 'gears', name: 'Hall of Gears', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
   { id: 'sanctuary', name: 'Sunken Sanctuary', emoji: '✨', x0: -22, x1: 22, z0: 116, z1: 138 },
   { id: 'canyon', name: 'The Canyon Pass', emoji: '⛰️', x0: -35, x1: 35, z0: 75, z1: 92 },
   { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: -75, x1: 75, z0: 92, z1: 145 },
@@ -743,6 +743,9 @@ const PROP_RECTS: Rect[] = [
   // "road closed" barriers
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, -WORLD_HALF + 1.3, -WORLD_HALF + 1.5),
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, WORLD_HALF - 1.5, WORLD_HALF - 1.3),
+  // the rocks of the sea cave on Sunset Beach, and the gear wall in the Hall of Gears
+  { x0: 46, x1: 48.5, z0: 20, z1: 27.1 },
+  { x0: -26.4, x1: -18.8, z0: 104.2, z1: 105 },
   // canyon chasm on both sides of the arch bridge
   { x0: WORLD_MIN_X, x1: -3.6, z0: 83.5, z1: 91 },
   { x0: 3.6, x1: WORLD_MAX_X, z0: 83.5, z1: 91 },
@@ -783,11 +786,12 @@ export const OBSTACLE_CIRCLES: Circle[] = [
   ...BIN_SLOTS.map((b) => ({ x: b.x, z: b.z, r: 0.42 })),
   // Canyon Gate Monolith
   { x: 0, z: 81.5, r: 0.9 },
-  // Arch Bridge balustrade pillars
-  { x: -3.8, z: 82, r: 0.5 },
-  { x: 3.8, z: 82, r: 0.5 },
-  { x: -3.8, z: 96, r: 0.5 },
-  { x: 3.8, z: 96, r: 0.5 },
+  // the bridge braziers, and the Sentinel Stone in the Pine Forest
+  { x: -4.3, z: 82.2, r: 0.4 },
+  { x: 4.3, z: 82.2, r: 0.4 },
+  { x: -4.3, z: 96, r: 0.4 },
+  { x: 4.3, z: 96, r: 0.4 },
+  { x: 42, z: -39, r: 1 },
   // Hall of Gears columns
   { x: -27.5, z: 104.5, r: 0.55 },
   { x: -27.5, z: 113.5, r: 0.55 },

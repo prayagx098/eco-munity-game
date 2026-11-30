@@ -54,7 +54,7 @@ function Dials({ def, check }: Play<'dials'>) {
   const turn = (i: number) => {
     sfx('switch')
     const next = vals.map((v, j) => (j === i ? (v + 1) % def.choices.length : v))
-    watcherDials.splice(0, next.length, ...next) // the statues in the plaza turn with you
+    watcherDials.splice(0, next.length, ...next) // the guardians in the plaza turn with you
     setVals(next)
   }
   return (
@@ -68,7 +68,7 @@ function Dials({ def, check }: Play<'dials'>) {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-center font-sans text-[11px] text-stone-400">Tap a Watcher to turn it.</p>
+      <p className="mt-2 text-center font-sans text-[11px] text-stone-400">Tap a guardian to rotate its dial.</p>
       <CheckButton label="Lock them in place" onClick={() => check(def.answer.every((a, i) => vals[i] === a))} />
     </>
   )
@@ -178,29 +178,44 @@ function Pick({ def, check }: Play<'pick'>) {
   )
 }
 
-function Shares({ def, check }: Play<'shares'>) {
-  const [vals, setVals] = useState(() => def.parts.map(() => 0))
-  const used = vals.reduce((a, b) => a + b, 0)
-  const add = (i: number, by: number) => {
-    sfx('water')
-    setVals((v) => v.map((x, j) => (j === i ? Math.max(0, x + by) : x)))
-  }
+function Plates({ def, check }: Play<'plates'>) {
+  // 0 = still on the floor, 1 = left plate, 2 = right plate
+  const [at, setAt] = useState(() => def.weights.map(() => 0))
+  const load = (side: number) => def.weights.reduce((sum, w, i) => sum + (at[i] === side ? w : 0), 0)
+  const left = load(1)
+  const right = load(2)
+  const tilt = Math.max(-10, Math.min(10, (right - left) * 1.5))
+  const placed = at.every((a) => a > 0)
   return (
     <>
-      <p className="mb-2 text-center font-sans text-sm font-bold text-sky-300">🪣 Buckets left: {def.total - used}</p>
-      <div className="space-y-2">
-        {def.parts.map((p, i) => (
-          <div key={p.id} className="flex items-center gap-2 rounded-xl border-2 border-stone-700 bg-stone-800 p-2 font-sans">
-            <span className="text-2xl">{p.icon}</span>
-            <span className="w-16 text-sm font-bold">{p.label}</span>
-            <span className="min-w-0 flex-1 text-xs leading-tight break-all" aria-hidden>{'💧'.repeat(vals[i])}</span>
-            <button aria-label={`One less bucket for the ${p.label}`} onClick={() => add(i, -1)} disabled={vals[i] === 0} className={`${TILE} ${IDLE} w-10 disabled:opacity-30`}>−</button>
-            <span aria-live="polite" className="w-6 text-center text-lg font-extrabold text-amber-200">{vals[i]}</span>
-            <button aria-label={`One more bucket for the ${p.label}`} onClick={() => add(i, 1)} disabled={used >= def.total} className={`${TILE} ${IDLE} w-10 disabled:opacity-30`}>+</button>
-          </div>
+      <div className="relative mx-auto mb-3 h-20 max-w-xs font-sans" aria-live="polite">
+        <div className="absolute inset-x-0 top-6 flex justify-between border-t-4 border-amber-700 transition-transform duration-300" style={{ transform: `rotate(${tilt}deg)` }}>
+          {[left, right].map((v, i) => (
+            <div key={i} className="-mt-1 w-24 rounded-b-xl bg-stone-700 py-2 text-center text-xs">
+              {i ? 'Right' : 'Left'} plate: <b className="text-base text-amber-200">{v}</b>
+            </div>
+          ))}
+        </div>
+        <div className="absolute top-8 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[14px] border-b-[40px] border-x-transparent border-b-stone-600" />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {def.weights.map((w, i) => (
+          <button
+            key={w}
+            aria-label={`Stone ${w}, ${['on the floor', 'on the left plate', 'on the right plate'][at[i]]}`}
+            onClick={() => {
+              sfx('switch')
+              setAt((a) => a.map((v, j) => (j === i ? (v + 1) % 3 : v)))
+            }}
+            className={`${TILE} ${at[i] ? PICKED : IDLE}`}
+          >
+            <div className="text-xl font-extrabold text-amber-100">🪨 {w}</div>
+            <div className="text-[10px] text-stone-300">{['On the floor', '⬅ Left plate', 'Right plate ➡'][at[i]]}</div>
+          </button>
         ))}
       </div>
-      <CheckButton label="Turn the wheels" disabled={used !== def.total} onClick={() => check(def.answer.every((a, i) => vals[i] === a))} />
+      <p className="mt-2 text-center font-sans text-[11px] text-stone-400">Tap a stone to move it: left, right, then back to the floor.</p>
+      <CheckButton label="Release the plates" disabled={!placed} onClick={() => check(left === right)} />
     </>
   )
 }
@@ -245,8 +260,8 @@ function Body({ def, check }: { def: PuzzleDef; check: (right: boolean) => void 
       return <Mirrors def={def} check={check} />
     case 'pick':
       return <Pick def={def} check={check} />
-    case 'shares':
-      return <Shares def={def} check={check} />
+    case 'plates':
+      return <Plates def={def} check={check} />
     case 'questions':
       return <Questions def={def} check={check} />
   }

@@ -52,6 +52,7 @@ import { sharedMaterials } from './primitives'
 import { Outskirts, Sky, skyUniforms } from './Horizon'
 
 const CAM_OFFSET = new THREE.Vector3(30, 30, 30)
+const UP = new THREE.Vector3(0, 1, 0)
 
 /**
  * Camera rig with three views (press V or use the button):
@@ -61,6 +62,8 @@ const CAM_OFFSET = new THREE.Vector3(30, 30, 30)
  * In the last two, W/S walk, A/D turn, and dragging the mouse (or a finger) looks around.
  */
 function FollowCamera() {
+  const cinAim = useRef(new THREE.Vector3())
+  const cinEye = useRef(new THREE.Vector3())
   const { camera, size, gl, set } = useThree()
   const target = useRef(new THREE.Vector3(player.x, 0, player.z))
   const iso = useRef<THREE.Camera>(camera)
@@ -179,44 +182,37 @@ function FollowCamera() {
       view.pitch = THREE.MathUtils.clamp(view.pitch + touchInput.lookY * 2.4 * dt, 0.05, 1.0)
     }
 
-    // Cinematic close-up camera sequence during relic / mechanism discoveries
+    // Close-up shot after a discovery: dolly in, drift round an arc, then hand the camera back
     if (cinematic.active) {
       cinematic.elapsed += dt
-      const p = Math.min(1, cinematic.elapsed / cinematic.duration)
       if (cinematic.elapsed >= cinematic.duration) {
         cinematic.active = false
         cinematic.onFinish?.()
       } else {
-        const ease = p < 0.2 ? p / 0.2 : p > 0.82 ? (1 - p) / 0.18 : 1
-        const smoothK = ease * ease * (3 - 2 * ease)
-        const orbit = (p - 0.5) * 0.35
-        const cosO = Math.cos(orbit)
-        const sinO = Math.sin(orbit)
-        const ox = cinematic.eyeX - cinematic.targetX
-        const oz = cinematic.eyeZ - cinematic.targetZ
-        const rotX = ox * cosO - oz * sinO
-        const rotZ = ox * sinO + oz * cosO
-
-        const cinEye = new THREE.Vector3(cinematic.targetX + rotX, cinematic.eyeY + Math.sin(p * Math.PI) * 0.3, cinematic.targetZ + rotZ)
-        const cinLook = new THREE.Vector3(cinematic.targetX, cinematic.targetY, cinematic.targetZ)
+        const p = cinematic.elapsed / cinematic.duration
+        const edge = Math.min(1, p / 0.28, (1 - p) / 0.2)
+        const push = edge * edge * (3 - 2 * edge) // 0 → 1 → 0
+        const calm = useSettings.getState().access.reducedMotion
+        const orbit = calm ? 0 : (p - 0.5) * 0.7
+        const follow = calm ? 1 : 1 - Math.exp(-dt * 4)
+        const aim = cinAim.current.set(cinematic.targetX, cinematic.targetY, cinematic.targetZ)
 
         if (view.mode === 'iso' && (camera as THREE.OrthographicCamera).isOrthographicCamera) {
-          target.current.x += (cinematic.targetX - target.current.x) * (0.08 * smoothK + 0.02)
-          target.current.z += (cinematic.targetZ - target.current.z) * (0.08 * smoothK + 0.02)
-          camera.position.copy(target.current).add(CAM_OFFSET)
+          target.current.lerp(aim, follow)
+          camera.position.copy(CAM_OFFSET).applyAxisAngle(UP, orbit * push).add(target.current)
           camera.lookAt(target.current)
           const cam = camera as THREE.OrthographicCamera
           const fit = THREE.MathUtils.clamp(Math.min(size.width / 1440, size.height / 860), 0.55, 1.4)
-          const targetZoom = view.zoom * 1.35 * fit
-          cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 6)
+          cam.zoom += (view.zoom * fit * (1 + 0.9 * push) - cam.zoom) * Math.min(1, dt * 6)
           cam.updateProjectionMatrix()
           return
         }
 
         if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
-          const camLerp = Math.min(1, dt * 6)
-          camera.position.lerp(cinEye, camLerp)
-          look.current.lerp(cinLook, camLerp)
+          const eyeAt = cinEye.current.set(cinematic.eyeX - aim.x, cinematic.eyeY - aim.y, cinematic.eyeZ - aim.z)
+          eyeAt.applyAxisAngle(UP, orbit).multiplyScalar(1.5 - 0.35 * push).add(aim)
+          camera.position.lerp(eyeAt, follow)
+          look.current.lerp(aim, follow)
           camera.lookAt(look.current)
           return
         }
@@ -230,6 +226,7 @@ function FollowCamera() {
       if (!(camera as THREE.OrthographicCamera).isOrthographicCamera) return
       target.current.x += (player.x - target.current.x) * k
       target.current.z += (player.z - target.current.z) * k
+      target.current.y += (0 - target.current.y) * k // settle back after a close-up
       camera.position.copy(target.current).add(CAM_OFFSET)
       camera.lookAt(target.current)
       const cam = camera as THREE.OrthographicCamera

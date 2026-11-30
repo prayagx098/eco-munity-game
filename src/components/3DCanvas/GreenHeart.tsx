@@ -94,9 +94,17 @@ export function GreenHeart() {
           <meshBasicMaterial color={c.relic.color} />
         </mesh>
       ))}
-      <Sign3D text="☀️ The Solar Meridian" position={[0, 0.2, R + 0.02]} width={1.8} height={0.4} bg="#78350f" border="#fde047" />
+      <Sign3D text="☀️ The Sun-Dagger Meridian" position={[0, 0.2, R + 0.02]} width={1.8} height={0.4} bg="#78350f" border="#fde047" />
 
-      {/* The Four Watchers: the snout shows which way each one is looking */}
+      {/* the sun-dagger: a blade of light that falls on the disc once the guardians are aligned */}
+      {solved && (
+        <mesh position={[0, 4.6, 0]} rotation={[0, Math.PI / 4, 0]}>
+          <boxGeometry args={[0.5, 5, 0.04]} />
+          <meshBasicMaterial color="#fde68a" transparent opacity={0.45} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </mesh>
+      )}
+
+      {/* The four stone guardians: the snout shows which way each one is looking */}
       {WATCHERS.map((w, i) => (
         <group key={w.id} position={[w.at[0], 0, w.at[1]]}>
           <Block position={[0, 0.4, 0]} size={[0.6, 0.8, 0.6]} color="#78716c" tex="paving" texScale={1.2} />

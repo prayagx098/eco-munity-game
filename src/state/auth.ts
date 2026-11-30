@@ -103,7 +103,7 @@ function applyData(data: { profile?: { name: string; shirt: string; hair: string
     useMeta.getState().hydrate(data.meta ?? null)
     const patch: Record<string, unknown> = {}
     if (data.wallet) {
-      saveWallet(data.wallet) // loadWallet() below then fills in today's daily limits etc.
+      saveWallet(data.wallet) // loadWallet() below then fills in anything an older save is missing
       patch.wallet = loadWallet()
     }
     if (data.profile) patch.profile = data.profile
