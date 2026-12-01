@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:story": "npx --yes vite-node scripts/check-puzzles.ts",
+    "check:icons": "npx --yes vite-node scripts/check-icons.ts",
     "preview": "vite preview"
   },
   "dependencies": {

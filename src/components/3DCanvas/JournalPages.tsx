@@ -1,4 +1,4 @@
-/** Thorne's torn pages, lying in the world until the player walks over them */
+/** Thorne's pages, each rolled safely in a brass tube, waiting until the player walks over them */
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -39,9 +39,10 @@ function TornPage({ x, z, offset }: { x: number; z: number; offset: number }) {
         <ringGeometry args={[0.5, 0.62, 32]} />
         <meshBasicMaterial color="#fde047" transparent depthWrite={false} />
       </mesh>
-      <mesh position={[0, 2.2, 0]}>
-        <cylinderGeometry args={[0.07, 0.2, 3.6, 10, 1, true]} />
-        <meshBasicMaterial color="#fde68a" transparent opacity={0.2} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+      {/* the weatherproof tube it was sealed in, its cap off */}
+      <mesh position={[0.34, 0.12, 0.12]} rotation={[0, 0.7, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.1, 0.1, 0.66, 14]} />
+        <meshStandardMaterial color="#b45309" metalness={0.85} roughness={0.3} />
       </mesh>
       <Tag text="📜" size={0.5} position={[0, 1.75, 0]} bg="rgba(28,25,23,0.8)" />
     </group>

@@ -53,10 +53,18 @@ export const EPILOGUE: Line[] = [
   { who: 'vance', text: "You are this Centre's first Master Explorer. The journal is yours to keep, and the valley is yours to help look after." },
 ]
 
+/** what Nila says, if you reach the thing she found before you reach the archaeologists */
+export const FINDER: Line[] = [
+  { who: 'nila', text: "Oh! A visitor, all the way out here. I'm Nila. I look after the old grounds." },
+  { who: 'nila', text: "I was clearing brambles off the Old School Library floor when my rake caught on this hatch. There's a desk under it, locked with five letter drums." },
+  { who: 'nila', text: "Two letters are carved on the lid: A.T. I've no idea who that is, but the archaeologists will know." },
+  { who: 'nila', text: "Will you take the news to Dr. Vance and Mr. Kabir at the Archaeology Centre, {name}? I'll stay here and keep watch." },
+]
+
+/** what you hear if you go to the Archaeology Centre first. The first level's talk follows straight on */
 export const PROLOGUE: Line[] = [
-  { who: 'vance', text: "Hello, is that {name}? This is Dr. Evelyn Vance, from the new Archaeology Centre beside the Town Plaza." },
-  { who: 'vance', text: "Decades ago the explorer Arthur Thorne vanished while searching for the Sunken Sanctuary. People said he ran off with its treasure. I don't believe it." },
-  { who: 'vance', text: "This morning his old assistant found a postcard that changes everything. I'd rather not explain it on the phone. Can you come to the Centre? Follow the golden light." },
+  { who: 'vance', text: "{name}? Good timing. I'm Dr. Evelyn Vance, and this is Mr. Kabir." },
+  { who: 'vance', text: "Nila, who looks after the old grounds, has just found a locked desk under the floor of the Old School Library. Two letters are carved on the lid: A.T." },
 ]
 
 export const CHAPTERS: Chapter[] = [
@@ -68,25 +76,26 @@ export const CHAPTERS: Chapter[] = [
     relic: { name: "Thorne's Field Journal", emoji: '📓', color: '#d97706' },
     meet: ['kabir', 'vance'],
     intro: [
-      { who: 'vance', text: "You made it, {name}. Welcome to the Archaeology Centre. Those empty glass cases are waiting for whatever we find." },
-      { who: 'kabir', text: "I am Kabir. I look after the archive. I was Arthur Thorne's field assistant, a long time and a great many grey hairs ago." },
-      { who: 'kabir', text: "The week he left, he handed me one postcard: 'Where young scholars read, look beneath your feet.' He meant the old library floorboards at CYBERSQUARE." },
-      { who: 'kabir', text: "The desk under there has a lock of five letter drums. He tore its instructions into three pages, and the wind has had thirty years to play with them." },
-      { who: 'vance', text: "Clear the rubbish around town while you search. And come to us here whenever you are stuck: Kabir remembers more than he admits." },
+      { who: 'vance', text: "Nila's hatch? You did right to come, {name}. Welcome to the Archaeology Centre. Those empty glass cases are waiting for whatever we find." },
+      { who: 'kabir', text: "I am Kabir. I look after the archive. Thirty years ago I was field assistant to Arthur Thorne, the explorer who vanished looking for the Sunken Sanctuary." },
+      { who: 'vance', text: "People said he ran off with its treasure. I don't believe it. If that desk is his, it may show what really happened." },
+      { who: 'kabir', text: "The week he left, he handed me one postcard: 'Where young scholars read, look beneath your feet.' I searched the new school for years. I never thought of the old library." },
+      { who: 'kabir', text: "He tore the lock's instructions into three pages and sealed each in a brass tube, so no weather could spoil them. Then he hid the tubes around town." },
+      { who: 'vance', text: "Investigate it with us. Find the tubes, then open that desk. Clear litter as you go, and come to us whenever you are stuck: Kabir remembers more than he admits." },
     ],
     objectives: [
-      { id: "sort", kind: "stat", stat: "sorted", n: 4, text: "Clear litter while you search: sort 4 pieces", where: "Town Plaza and paths" },
+      { id: "sort", kind: "stat", stat: "sorted", n: 4, text: "Clear litter while you search: sort 4 pieces", where: "Town Plaza and the paths around it" },
       { id: "pages", kind: "pages", text: "Find the 3 torn pages", where: "Around the middle of town", pages: [
           { x: -8, z: 2.5, text: "My lock hides what the Ancients loved most of all. It is five letters long." },
           { x: 9, z: -9, text: "I never write a secret plainly. In my Explorer's Code, every letter has stepped ONE place forward in the alphabet." },
           { x: -3, z: 17, text: "The coded word, so I do not forget it: S J W F S." },
         ] },
-      { id: "desk", kind: "puzzle", puzzle: "desk", text: "Open the cipher lock", where: "Floorboard hatch by the CYBERSQUARE porch" },
+      { id: "desk", kind: "puzzle", puzzle: "desk", text: "Open the cipher lock", where: "Old School Library, north-west corner" },
     ],
     outro: [
       { who: 'narrator', text: "The drums click into a line: R, I, V, E, R. Inside the desk lies a leather journal, and half its pages are missing." },
-      { who: 'thorne', text: "If you can read my code, you can read the rest. The Ancients did not fight nature. They listened to it. Begin where four guardians watch the sun." },
-      { who: 'vance', text: "His Field Journal. I have waited so long to hold this, {name}... Come on. The plaza." },
+      { who: 'thorne', text: "If you can read my code, you can read the rest. The Ancients did not fight nature. They listened to it. Begin on the hill where four guardians watch the sun." },
+      { who: 'vance', text: "His Field Journal. I have waited so long to hold this, {name}... He means Sunwatch Hill." },
     ],
     fact: "Codes hide a message by changing each letter by a rule. Explorers, scientists and computers all use them.",
     reward: 60,
@@ -99,20 +108,20 @@ export const CHAPTERS: Chapter[] = [
     relic: { name: "The Meridian Sun-Disc", emoji: '☀️', color: '#eab308' },
     intro: [
       { who: 'thorne', text: "Eagle, Turtle, Fox and Owl keep the great sundial. Each has its own way of looking at the sky." },
-      { who: 'vance', text: "Their gear tracks are dry, and the old pipes run from the garden. His notes about each guardian were scattered too." },
+      { who: 'vance', text: "Sunwatch Hill, in the far north-east corner. Nobody has been up there in years. Farmer Joy knows the old path, but her crops are wilting, so help her first. His notes about each guardian are scattered too." },
     ],
     objectives: [
-      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Water 2 crops to loosen the gear tracks", where: "Community Garden" },
+      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Help Farmer Joy: water 2 crops, and Joy will show you the old path", where: "Community Garden" },
       { id: "pages", kind: "pages", text: "Find Thorne's 3 notes on the guardians", where: "Garden, park and Maple Street", pages: [
-          { x: 19, z: 13.5, text: "The Eagle eats breakfast facing the new sun. The Owl starts work as that sun goes to bed, and looks straight at it." },
+          { x: 18, z: 13.5, text: "The Eagle eats breakfast facing the new sun. The Owl starts work as that sun goes to bed, and looks straight at it." },
           { x: 8, z: -33, text: "At noon in our part of the world the sun stands in the south. The Turtle always follows its own noon shadow." },
           { x: -30, z: 8, text: "The Fox trusts nobody, least of all the Turtle. They stand back to back." },
         ] },
-      { id: "meridian", kind: "puzzle", puzzle: "meridian", text: "Turn the guardians and lock the meridian", where: "The great sundial, Town Plaza" },
+      { id: "meridian", kind: "puzzle", puzzle: "meridian", text: "Turn the guardians and lock the meridian", where: "Sunwatch Hill, north-east corner" },
     ],
     outro: [
       { who: 'narrator', text: "A blade of sunlight crosses the dial. The centre of the sundial splits open, and the Sun-Disc rises." },
-      { who: 'thorne', text: "The disc points north-east. There the Sentinel keeps my Astrolabe. Do not take from it. Earn it." },
+      { who: 'thorne', text: "The disc points back into the deep pines. There the Sentinel keeps my Astrolabe. Do not take from it. Earn it." },
       { who: 'vance', text: "A sun-dagger. They told the seasons with nothing but light and shadow." },
     ],
     fact: "At noon the sun is highest and shadows are shortest. In the northern part of the world those shadows point north.",
@@ -131,14 +140,14 @@ export const CHAPTERS: Chapter[] = [
     objectives: [
       { id: "trees", kind: "stat", stat: "trees", n: 3, text: "Plant 3 saplings to hold the soil", where: "Pine Forest" },
       { id: "pages", kind: "pages", text: "Find Thorne's 2 forest notes", where: "Pine Forest", pages: [
-          { x: 50, z: -33, text: "A fallen tree is not the end. Somebody must eat it first, and they wear caps." },
-          { x: 36, z: -54, text: "What the eaters leave behind is the bed the next sleeper lies in. But begin with the sleeper, not the bed." },
+          { x: 60, z: -60, text: "A fallen tree is not the end. Somebody must eat it first, and they wear caps." },
+          { x: 80, z: -66, text: "What the eaters leave behind is the bed the next sleeper lies in. But begin with the sleeper, not the bed." },
         ] },
       { id: "sentinel", kind: "puzzle", puzzle: "sentinel", text: "Light the seven root stones in order", where: "The Sentinel Stone, Pine Forest" },
     ],
     outro: [
       { who: 'narrator', text: "One by one the roots slide away. In the hollow stone rests a ring of jade and brass: the Astrolabe." },
-      { who: 'thorne', text: "The Astrolabe reads water the way sailors read stars. It says the old aqueduct still sleeps beside the Duck Pond." },
+      { who: 'thorne', text: "The Astrolabe reads water the way sailors read stars. It says the old waterworks still sleeps beyond Butterfly Meadow." },
       { who: 'sam', text: "Thirty years that thing held on. It let go for someone who planted first." },
     ],
     fact: "In a forest nothing is wasted: fungi and tiny creatures turn dead wood back into soil that feeds new seeds.",
@@ -152,16 +161,16 @@ export const CHAPTERS: Chapter[] = [
     relic: { name: "The Sunken Aqueduct Key", emoji: '🗝️', color: '#06b6d4' },
     intro: [
       { who: 'thorne', text: "My water table is a small copy of the whole aqueduct. Mend the small one and the great sluice will follow." },
-      { who: 'ada', text: "First the real water, {name}. Rubbish has jammed the weir and a leaking tap is stealing the pressure." },
+      { who: 'ada', text: "First the real water, {name}. Those old works still feed the duck pond. Rubbish is jamming the pond's end, and a leaking tap is stealing the pressure." },
     ],
     objectives: [
       { id: "pond", kind: "stat", stat: "pondCleaned", n: 3, text: "Fish 3 pieces of rubbish out of the pond", where: "Duck Pond Park" },
       { id: "tap", kind: "stat", stat: "tapsFixed", n: 1, text: "Fix 1 leaking tap", where: "Around town" },
-      { id: "sluice", kind: "puzzle", puzzle: "sluice", text: "Rebuild the channel on the water table", where: "East of the duck pond" },
+      { id: "sluice", kind: "puzzle", puzzle: "sluice", text: "Rebuild the channel on the water table", where: "The Old Waterworks, far south-east" },
     ],
     outro: [
       { who: 'narrator', text: "Water pours through the stone channel for the first time in decades, and washes a bronze key out of its hiding place." },
-      { who: 'thorne', text: "With running water, take the Key to the eastern sea. My map is not written in ink." },
+      { who: 'thorne', text: "With running water, take the Key to the sea at Sunset Beach. My map is not written in ink." },
       { who: 'ada', text: "No pump, no engine, no fuel. Just a slope and a very clever design." },
     ],
     fact: "Gravity-fed aqueducts carried fresh water to ancient cities without pumps or fuel.",
@@ -204,12 +213,12 @@ export const CHAPTERS: Chapter[] = [
       { who: 'thorne', text: "The Ancients had no loudspeakers and no hurry. They remembered by song." },
     ],
     objectives: [
-      { id: "turned", kind: "stat", stat: "turned", n: 2, text: "Turn 2 compost heaps to feed the woodland soil", where: "Recycling Center, Garden or School" },
+      { id: "turned", kind: "stat", stat: "turned", n: 2, text: "Turn 2 compost heaps: Ranger Sam needs compost to mend the woodland paths", where: "Recycling Center, Garden or School" },
       { id: "pages", kind: "pages", text: "Find Thorne's 2 woodland notes", where: "Whispering Woods", pages: [
-          { x: -8, z: 41, text: "The stones judge only your memory. A mistake costs nothing but the song, which begins again." },
-          { x: 26, z: 58, text: "My own trick: I name each colour aloud as it shines." },
+          { x: -52, z: 66, text: "The stones judge only your memory. A mistake costs nothing but the song, which begins again." },
+          { x: -86, z: 60, text: "My own trick: I name each colour aloud as it shines." },
         ] },
-      { id: "singing", kind: "puzzle", puzzle: "singing", text: "Sing back all three songs", where: "A clearing in Whispering Woods" },
+      { id: "singing", kind: "puzzle", puzzle: "singing", text: "Sing back all three songs", where: "A deep clearing in the west of Whispering Woods" },
     ],
     outro: [
       { who: 'narrator', text: "The last note hangs in the air. Moss peels back from a lens of clear crystal." },
@@ -259,10 +268,10 @@ export const CHAPTERS: Chapter[] = [
       { who: 'thorne', text: "West lies the builders' court. They raised every tower stone by stone, and so must you." },
     ],
     objectives: [
-      { id: "court", kind: "reach", x: -48, z: 97, r: 9, text: "Find the Builders' Court", where: "West side of the valley" },
+      { id: "court", kind: "reach", x: -62, z: 110, r: 9, text: "Find the Builders' Court", where: "West side of the valley" },
       { id: "pages", kind: "pages", text: "Find the builders' 2 tablets", where: "In the western ruins", pages: [
-          { x: -30, z: 99, text: "Law of the builders: move one stone at a time, and set no stone upon a smaller one." },
-          { x: -68, z: 113, text: "An apprentice who wishes to move four stones must first learn to move three. Three first learns two." },
+          { x: -39, z: 103, text: "Law of the builders: move one stone at a time, and set no stone upon a smaller one." },
+          { x: -88, z: 135, text: "An apprentice who wishes to move four stones must first learn to move three. Three first learns two." },
         ] },
       { id: "towers", kind: "puzzle", puzzle: "towers", text: "Move the Sun Tower to the far plinth", where: "The Builders' Court" },
     ],
@@ -287,8 +296,8 @@ export const CHAPTERS: Chapter[] = [
     objectives: [
       { id: "water", kind: "stat", stat: "watered", n: 2, text: "Practise careful watering: 2 crops", where: "Community Garden" },
       { id: "pages", kind: "pages", text: "Find the gardener's 2 notes", where: "In the eastern ruins", pages: [
-          { x: 16, z: 98, text: "We had no marked jars. We knew only what each urn holds when full: eight, five and three." },
-          { x: 44, z: 97, text: "Pour until one urn is empty or the other is full. Stop there, and you know exactly what you have." },
+          { x: 21, z: 101, text: "We had no marked jars. We knew only what each urn holds when full: eight, five and three." },
+          { x: 57, z: 99, text: "Pour until one urn is empty or the other is full. Stop there, and you know exactly what you have." },
         ] },
       { id: "jars", kind: "puzzle", puzzle: "jars", text: "Give each garden exactly four measures", where: "The Hanging Gardens" },
     ],
@@ -311,10 +320,10 @@ export const CHAPTERS: Chapter[] = [
       { who: 'thorne', text: "I put this picture back together once. I wish I had liked what it told me." },
     ],
     objectives: [
-      { id: "hall", kind: "reach", x: 52, z: 100, r: 9, text: "Find the Mural Hall", where: "Far east of the valley" },
+      { id: "hall", kind: "reach", x: 68, z: 116, r: 9, text: "Find the Mural Hall", where: "Far east of the valley" },
       { id: "pages", kind: "pages", text: "Find the painter's 2 fragments", where: "Around the Mural Hall", pages: [
-          { x: 70, z: 100, text: "The sun rises over the middle of the valley, and the river runs out along the bottom." },
-          { x: 41, z: 118, text: "The last scene I painted, I painted in anger: too many wheels drawing from one spring." },
+          { x: 91, z: 107, text: "The sun rises over the middle of the valley, and the river runs out along the bottom." },
+          { x: 53, z: 142, text: "The last scene I painted, I painted in anger: too many wheels drawing from one spring." },
         ] },
       { id: "mural", kind: "puzzle", puzzle: "mural", text: "Restore the picture", where: "The Mural Hall" },
     ],
@@ -338,8 +347,8 @@ export const CHAPTERS: Chapter[] = [
     ],
     objectives: [
       { id: "pages", kind: "pages", text: "Find the engineer's 2 notes", where: "Around the Hall of Gears", pages: [
-          { x: -40, z: 117, text: "A light stone far out can hold down a heavy stone close in." },
-          { x: -11, z: 99, text: "Multiply each stone's weight by its steps from the middle. When both sides' totals match, the beam rests." },
+          { x: -50, z: 141, text: "A light stone far out can hold down a heavy stone close in." },
+          { x: -13, z: 102, text: "Multiply each stone's weight by its steps from the middle. When both sides' totals match, the beam rests." },
         ] },
       { id: "gears", kind: "puzzle", puzzle: "gears", text: "Balance the great beam", where: "The Hall of Gears" },
     ],
@@ -362,10 +371,10 @@ export const CHAPTERS: Chapter[] = [
       { who: 'thorne', text: "The grove rings in the order the animals woke on the morning I first came. I hid that morning in a riddle." },
     ],
     objectives: [
-      { id: "pages", kind: "pages", text: "Find the 3 grove carvings", where: "Deep in the south-west woods", pages: [
-          { x: -71, z: 121, text: "The one who stores sunshine as sweetness was busy before anyone else opened an eye." },
-          { x: -46, z: 141, text: "Antlers are heavy. Their owner is always last to rise." },
-          { x: -74, z: 142, text: "The otter floats on its back with a stone on its belly. The heron stands still and waits for it to finish." },
+      { id: "pages", kind: "pages", text: "Find the 3 grove carvings", where: "The far south-west of the valley", pages: [
+          { x: -92, z: 170, text: "The one who stores sunshine as sweetness was busy before anyone else opened an eye." },
+          { x: -60, z: 205, text: "Antlers are heavy. Their owner is always last to rise." },
+          { x: -95, z: 207, text: "The otter floats on its back with a stone on its belly. The heron stands still and waits for it to finish." },
         ] },
       { id: "echo", kind: "puzzle", puzzle: "echo", text: "Ring the six bells in order", where: "The Echo Grove" },
     ],
@@ -390,9 +399,9 @@ export const CHAPTERS: Chapter[] = [
     ],
     objectives: [
       { id: "pages", kind: "pages", text: "Find the 3 star pages", where: "Around the observatory", pages: [
-          { x: -17, z: 140, text: "The great ring greets the sunrise." },
-          { x: -46, z: 121, text: "The middle ring turns its back on the great one." },
-          { x: -16, z: 121, text: "The little ring stands a quarter turn onward from the middle, travelling the way a clock does." },
+          { x: -21, z: 204, text: "The great ring greets the sunrise." },
+          { x: -58, z: 171, text: "The middle ring turns its back on the great one." },
+          { x: -20, z: 156, text: "The little ring stands a quarter turn onward from the middle, travelling the way a clock does." },
         ] },
       { id: "stars", kind: "puzzle", puzzle: "stars", text: "Set the sky to the morning he left", where: "The Star Observatory" },
     ],
@@ -418,7 +427,7 @@ export const CHAPTERS: Chapter[] = [
       { id: "pond", kind: "stat", stat: "pondCleaned", n: 2, text: "Keep the pond intake clear: 2 pieces", where: "Duck Pond Park" },
       { id: "tap", kind: "stat", stat: "tapsFixed", n: 2, text: "Stop 2 leaks in town", where: "Around town" },
       { id: "pages", kind: "pages", text: "Find the repair note", where: "Near the old aqueduct", pages: [
-          { x: 18, z: 141, text: "Two roads from one spring. Build both at once, or neither. Somewhere the water must part: look for three-way stones." },
+          { x: 23, z: 208, text: "Two roads from one spring. Build both at once, or neither. Somewhere the water must part: look for three-way stones." },
         ] },
       { id: "aqueduct", kind: "puzzle", puzzle: "aqueduct", text: "Mend both roads of the aqueduct", where: "South-east of the Sanctuary" },
     ],
@@ -442,8 +451,8 @@ export const CHAPTERS: Chapter[] = [
     ],
     objectives: [
       { id: "pages", kind: "pages", text: "Find the 2 cavern notes", where: "Around the crystal cavern", pages: [
-          { x: 71, z: 121, text: "The first road of the light is upward." },
-          { x: 46, z: 142, text: "The last crystal sleeps on the lowest row, and the light must reach it walking backwards." },
+          { x: 92, z: 170, text: "The first road of the light is upward." },
+          { x: 60, z: 206, text: "The last crystal sleeps on the lowest row, and the light must reach it walking backwards." },
         ] },
       { id: "crystal", kind: "puzzle", puzzle: "crystal", text: "Lead one ray past all three crystals", where: "South-east corner of the valley" },
     ],
@@ -466,11 +475,11 @@ export const CHAPTERS: Chapter[] = [
     ],
     objectives: [
       { id: "pages", kind: "pages", text: "Find Thorne's last 3 pages", where: "Far corners of the valley", pages: [
-          { x: -71, z: 97, text: "Brass remembers what shines above." },
-          { x: 71, z: 143, text: "Jade remembers what runs between the stones." },
-          { x: 0, z: 143, text: "Copper remembers what burns below, day and night, whatever the weather." },
+          { x: -93, z: 100, text: "Brass remembers what shines above." },
+          { x: 92, z: 212, text: "Jade remembers what runs between the stones." },
+          { x: 0, z: 203, text: "Copper remembers what burns below, day and night, whatever the weather." },
         ] },
-      { id: "court", kind: "reach", x: 0, z: 118, r: 6, text: "Enter the Sanctuary courtyard", where: "Heart of the Ancient Valley" },
+      { id: "court", kind: "reach", x: 0, z: 166, r: 6, text: "Enter the Sanctuary courtyard", where: "Heart of the Ancient Valley" },
       { id: "solarium", kind: "puzzle", puzzle: "solarium", text: "Align the three rings and wake the Sanctuary", where: "Centre of the courtyard" },
     ],
     outro: [

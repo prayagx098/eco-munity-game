@@ -8,7 +8,7 @@ import { CHAPTERS, useStory } from '../../state/story'
 const Y = 3.1
 
 /**
- * The Sun-Disc floating over the great sundial in the plaza. It glows brighter with every level finished, and
+ * The Sun-Disc floating over the great sundial on Sunwatch Hill. It glows brighter with every level finished, and
  * each relic sends a coloured light circling round it. (The sundial and its guardians are drawn by PuzzleRigs.)
  */
 export function GreenHeart() {

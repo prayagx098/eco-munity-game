@@ -123,8 +123,8 @@ export const fetchStick = {
 /** Duck feeding seed locations on pond surface */
 export const duckFeeds: Array<{ id: number; x: number; z: number; time: number }> = []
 
-/** The school football (position, velocity, height) */
-export const ball = { x: -11, z: 19.5, y: 0.22, vx: 0, vz: 0, vy: 0, lastGoal: 0 }
+/** The school football (position, velocity, height). It starts on the centre spot of the pitch (FOOTBALL_SPOT) */
+export const ball = { x: -46.5, z: -3.2, y: 0.26, vx: 0, vz: 0, vy: 0, lastGoal: 0 }
 /** which depots currently have a truck unloading (the buildings react to it) */
 /** bins currently lifted by a truck's crane (the station hides them while the truck holds them) */
 export const binLift: Record<string, boolean> = {}
@@ -140,7 +140,7 @@ export const carNet = new Map<string, { p: number; v: number; at: number; j?: st
 export const carState = new Map<string, { p: number; v: number; j?: string }>()
 
 /** the football as the host last reported it (other players glide the ball towards this) */
-export const ballNet = { x: 0, z: 0, y: 0.22, vx: 0, vz: 0, vy: 0, at: 0 }
+export const ballNet = { x: 0, z: 0, y: 0.26, vx: 0, vz: 0, vy: 0, at: 0 }
 
 /** the little twirl + sparkle shown when you put something on in the shop */
 export const dress = { active: false, t: 0 }

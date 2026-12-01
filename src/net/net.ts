@@ -12,7 +12,7 @@
  */
 import { airborne, type VehicleKind } from '../state/world'
 import { bridge, type Msg } from '../state/netBridge'
-import { useMode } from '../state/mode'
+import { ROOM, useRoom } from '../state/room'
 import { useGame, type Action, type Profile, type RemoteEvent, type WorldSnapshot } from '../state/gameStore'
 import { act, ballNet, carNet, carState, companionPos, duckFeeds, emitBurst, hostNpcs, lastBellRing, player, remotePlayers } from '../state/sceneRegistry'
 import { sfx } from '../audio/audio'
@@ -148,7 +148,7 @@ function initWebSocket(rawUrl: string) {
   try {
     const fullUrl = resolveWsUrl(rawUrl)
     const urlObj = new URL(fullUrl)
-    urlObj.searchParams.set('room', useMode.getState().room)
+    urlObj.searchParams.set('room', ROOM)
 
     // 1. Immediately fire HTTP probe to wake up sleeping Render container
     probeHttpWakeup(rawUrl)
@@ -381,7 +381,8 @@ function handle(m: Record<string, unknown>) {
         const add = r.stat as Record<string, number>
         useGame.setState((st) => ({ stats: Object.fromEntries(Object.entries(st.stats).map(([k, v]) => [k, v + (add[k] ?? 0)])) as unknown as typeof st.stats }))
       }
-      post({ t: 'ev', to: from, e: { kind: 'result', r: r ?? {} } satisfies RemoteEvent })
+      // restocking for a mission is silent, so it never interrupts what the player is doing
+      if ((m.a as Action).kind !== 'supplies') post({ t: 'ev', to: from, e: { kind: 'result', r: r ?? {} } satisfies RemoteEvent })
       bridge.worldDirty()
       return
     }
@@ -442,7 +443,7 @@ function handle(m: Record<string, unknown>) {
 
 let started = false
 
-/** join the chosen room. Only Multiplayer calls this, and only once: leaving a room reloads the page */
+/** join the room, once */
 export function startNet() {
   if (started) return
   started = true
@@ -453,7 +454,7 @@ export function startNet() {
   }
 
   if (!channel && typeof BroadcastChannel !== 'undefined') {
-    channel = new BroadcastChannel(`${CHANNEL}:${useMode.getState().room}`)
+    channel = new BroadcastChannel(`${CHANNEL}:${ROOM}`)
     channel.onmessage = (ev) => {
       if (!wsConnected) handle(ev.data)
     }
@@ -480,7 +481,7 @@ export function startNet() {
       announce('hb')
     }
     // by now anyone already in the room has answered, so the player can step in without resetting their town
-    useMode.setState({ netReady: true })
+    useRoom.setState({ ready: true })
   }, 1200)
 
   setInterval(() => {

@@ -5,72 +5,104 @@ import { ACTS, CHAPTERS, SPEAKERS, pagesOf, pendingMeet, progressOf, settingOf, 
 import { GUIDES } from '../../state/world'
 import { sfx } from '../../audio/audio'
 
-/** Small goal tracker under the profile: what the current mystery chapter asks for */
+/** a key pressed while writing a chat message belongs to the message, never to the story */
+const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && !!e.target.closest('input, textarea')
+
+const CARD = 'pointer-events-auto w-[min(65vw,16rem)] sm:w-64 rounded-xl glass shadow-lg'
+
+/** The mission card under the profile: what to do next, and pausing or resuming your own mission */
 export function StoryTracker() {
   const stage = useStory((s) => s.stage)
   const chapter = useStory((s) => s.chapter)
-  const base = useStory((s) => s.base)
+  const paused = useStory((s) => s.paused)
+  const jobs = useStory((s) => s.jobs)
   const puzzles = useStory((s) => s.puzzles)
   const found = useStory((s) => s.found)
+  const ready = useStory((s) => s.ready)
   const completed = useStory((s) => s.completed.length)
   const setBook = useStory((s) => s.setBook)
-  const stats = useGame((s) => s.stats)
+  const pause = useStory((s) => s.pause)
+  const resume = useStory((s) => s.resume)
   const [open, setOpen] = useState(true)
-  void base
+  void jobs
   void found
   void puzzles
-  void stats
 
-  const meet = pendingMeet({ stage, chapter })
-  if (meet)
+  const ch = CHAPTERS[chapter]
+  if (!ready || !ch || stage === 'finished') return null
+
+  if (stage === 'new')
     return (
-      <div className="pointer-events-auto w-[min(65vw,16rem)] sm:w-64 rounded-xl glass shadow-lg border border-amber-400/60 px-2.5 py-2">
-        <div className="text-[9px] font-bold tracking-wide text-amber-300 uppercase">{stage === 'return' ? 'One last walk' : `Level ${chapter + 1} of ${CHAPTERS.length}`}</div>
-        <div className="mt-0.5 text-xs font-bold text-white">🏛️ Go to the Archaeology Centre</div>
+      <div className={`${CARD} border border-amber-400/60 px-2.5 py-2`}>
+        <div className="text-[9px] font-bold tracking-wide text-amber-300 uppercase">A mystery in town</div>
+        <div className="mt-0.5 text-xs font-bold text-white">❗ Something has been found</div>
         <div className="mt-0.5 text-[11px] text-amber-100/80">
-          Talk to {GUIDES.filter((g) => meet.includes(g.id)).map((g) => g.name).join(' or ')} (press E). Follow the golden light.
+          Talk to <b>Nila</b> at the Old School Library (<b>?</b> on the map), or to the archaeologists at the Centre (<b>A</b>). Or just play until you are ready.
         </div>
       </div>
     )
-  if (stage !== 'active' && stage !== 'outro') return null
-  const ch = CHAPTERS[chapter]
-  if (!ch) return null
-  const prog = progressOf(ch)
+
+  if (paused)
+    return (
+      <div className={`${CARD} border border-white/20 px-2.5 py-2`}>
+        <div className="text-[9px] font-bold tracking-wide text-white/60 uppercase">Free play · mission paused</div>
+        <div className="mt-0.5 truncate text-xs font-bold text-white">
+          {ch.emoji} Level {chapter + 1}: {ch.title}
+        </div>
+        <button onClick={resume} className="mt-1.5 w-full rounded-lg bg-amber-500 py-1 text-[11px] font-extrabold text-stone-950 hover:bg-amber-400">
+          ▶ Resume mission
+        </button>
+      </div>
+    )
+
+  const meet = pendingMeet({ stage, chapter })
+  const prog = stage === 'active' || stage === 'outro' ? progressOf(ch) : []
 
   return (
-    <div className="pointer-events-auto w-[min(65vw,16rem)] sm:w-64 rounded-xl glass shadow-lg overflow-hidden border border-amber-500/20">
-      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left bg-slate-900/40">
+    <div className={`${CARD} overflow-hidden border border-amber-500/20`}>
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 bg-slate-900/40 px-2.5 py-1.5 text-left">
         <span className="text-base leading-none">{ch.emoji}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-[9px] font-bold tracking-wide text-amber-300 uppercase">
-            Level {chapter + 1}/{CHAPTERS.length} · {completed} relics
+            {stage === 'return' ? 'One last walk' : `Mission ${chapter + 1}/${CHAPTERS.length} · ${completed} relics`}
           </span>
           <span className="block truncate text-xs font-bold text-white">{ch.title}</span>
         </span>
         <span className="text-[10px] text-white/60">{open ? '▾' : '▸'}</span>
       </button>
-      {open && (
-        <ul className="space-y-1 px-2.5 py-2">
-          {prog.map(({ obj, have, need, done }) => (
-            <li key={obj.id} className="flex items-start gap-1.5 text-[11px] leading-tight">
-              <span className={`mt-px ${done ? 'text-amber-400 font-bold' : 'text-white/40'}`}>
-                {done ? '✦' : '○'}
-              </span>
-              <span className={`min-w-0 flex-1 ${done ? 'text-white/40 line-through' : 'text-white'}`}>
-                {obj.text}
-                {need > 1 && <b className="ml-1 text-amber-300">{have}/{need}</b>}
-                {obj.where && !done && <span className="block text-[10px] text-amber-200/80">📍 {obj.where}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <button
-        onClick={() => setBook(true)}
-        className="w-full border-t border-white/10 py-1 text-[10px] font-semibold text-amber-200/90 hover:bg-white/10 transition-colors"
-      >
-        📜 Open Thorne's journal (J)
-      </button>
+      {open &&
+        (meet ? (
+          <div className="px-2.5 py-2 text-[11px] text-amber-100/90">
+            <b className="text-white">🏛️ Go to the Archaeology Centre.</b> Talk to {GUIDES.filter((g) => meet.includes(g.id)).map((g) => g.name).join(' or ')} (press E). It is marked <b>A</b> on the map.
+          </div>
+        ) : stage === 'intro' ? (
+          <div className="px-2.5 py-2 text-[11px] text-amber-100/90">📱 News is on the way. Your phone will ring shortly.</div>
+        ) : (
+          <ul className="space-y-1 px-2.5 py-2">
+            {prog.map(({ obj, have, need, done }) => (
+              <li key={obj.id} className="flex items-start gap-1.5 text-[11px] leading-tight">
+                <span className={`mt-px ${done ? 'font-bold text-amber-400' : 'text-white/40'}`}>{done ? '✦' : '○'}</span>
+                <span className={`min-w-0 flex-1 ${done ? 'text-white/40 line-through' : 'text-white'}`}>
+                  {obj.text}
+                  {need > 1 && (
+                    <b className="ml-1 text-amber-300">
+                      {have}/{need}
+                    </b>
+                  )}
+                  {obj.where && !done && <span className="block text-[10px] text-amber-200/80">📍 {obj.where}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ))}
+      <div className="flex divide-x divide-white/10 border-t border-white/10 text-[10px] font-semibold">
+        <button onClick={() => setBook(true)} className="flex-1 py-1 text-amber-200/90 transition-colors hover:bg-white/10">
+          📜 Journal (J)
+        </button>
+        <button onClick={pause} className="flex-1 py-1 text-white/70 transition-colors hover:bg-white/10">
+          ⏸ Pause mission
+        </button>
+      </div>
     </div>
   )
 }
@@ -100,6 +132,7 @@ export function StoryDialog() {
   useEffect(() => {
     if (!dialog) return
     const onKey = (e: KeyboardEvent) => {
+      if (typing(e)) return
       if (['Space', 'Enter', 'KeyE', 'NumpadEnter'].includes(e.code)) {
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -242,7 +275,7 @@ export function IncomingCall() {
     ring()
     const t = window.setInterval(ring, 2600)
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyF' && e.code !== 'Enter') return
+      if (typing(e) || (e.code !== 'KeyF' && e.code !== 'Enter')) return
       e.preventDefault()
       e.stopImmediatePropagation()
       answer()
@@ -414,7 +447,7 @@ export function StoryBook() {
             <div className="mt-1.5 flex justify-end px-1">
               {confirm ? (
                 <span className="flex items-center gap-1.5 text-[11px] text-amber-100/80">
-                  Restart the chronicle from chapter 1?
+                  Restart the chronicle from the very beginning?
                   <button
                     className="rounded bg-rose-700 px-2 py-0.5 font-bold text-white hover:bg-rose-600"
                     onClick={() => {

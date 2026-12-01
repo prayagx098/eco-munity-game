@@ -1,4 +1,5 @@
 import http from 'http'
+import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -11,6 +12,17 @@ const DIST_DIR = path.join(__dirname, 'dist')
 const PORT = process.env.PORT || 8080
 /** most players in one room before newcomers go to a fresh copy of it */
 const ROOM_CAP = Math.max(2, Number(process.env.ROOM_CAP) || 40)
+
+/**
+ * The teacher's key for looking at or resetting a room (set ADMIN_KEY in the server's environment, 16+ characters).
+ * Without it those two requests are switched off.
+ */
+const isAdmin = (req) => {
+  const key = process.env.ADMIN_KEY || ''
+  if (key.length < 16) return false
+  const sha = (s) => crypto.createHash('sha256').update(s).digest()
+  return crypto.timingSafeEqual(sha(String(req.headers.authorization || '')), sha(`Bearer ${key}`))
+}
 
 store.connect()
 
@@ -169,59 +181,47 @@ const server = http.createServer((req, res) => {
     return res.end()
   }
 
-  // API 1: Health check & active summary
+  // API 1: Health check. A room's name is what lets people into it, so names are never listed here
   if (pathname === '/api/health' || pathname === '/status') {
-    const roomsSummary = {}
-    for (const [name, r] of roomManager.rooms.entries()) {
-      roomsSummary[name] = {
-        playersOnline: r.clients.size,
-        hasSavedWorld: !!r.world,
-        lastSaved: r.lastSaved ? new Date(r.lastSaved).toISOString() : null,
-      }
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    return res.end(JSON.stringify({ status: 'ok', app: 'eco-munity-relay', activeConnections: wss.clients.size }))
+  }
+
+  // API 2 and 3, for teachers only: look at a room, or reset it (e.g. for a new class session)
+  if (pathname === '/api/room' || pathname === '/api/room/reset') {
+    const json = (code, body) => {
+      res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      res.end(JSON.stringify(body))
+    }
+    if (!isAdmin(req)) return json(403, { error: 'This needs the teacher admin key.' })
+    // a reset must name its room, so the room everyone shares is never wiped by accident
+    if (!parsedUrl.searchParams.get('room')) return json(400, { error: 'Which room?' })
+    const roomName = roomManager.cleanRoomName(parsedUrl.searchParams.get('room'))
+
+    if (pathname === '/api/room/reset') {
+      if (req.method !== 'POST') return json(405, { error: 'method not allowed' })
+      roomManager.resetRoom(roomName)
+      return json(200, { status: 'ok', message: `Room "${roomName}" reset successfully.` })
     }
 
-    res.writeHead(200, { 'Content-Type': 'application/json' })
-    return res.end(
-      JSON.stringify({
-        status: 'ok',
-        app: 'eco-munity-relay',
-        activeConnections: wss.clients.size,
-        rooms: roomsSummary,
-      })
-    )
-  }
-
-  // API 2: Query room live status / data
-  if (pathname === '/api/room') {
-    const roomName = parsedUrl.searchParams.get('room') || 'default'
-    const room = roomManager.getRoom(roomName)
-    res.writeHead(200, { 'Content-Type': 'application/json' })
-    return res.end(
-      JSON.stringify({
-        room: room.name,
-        playersOnline: room.clients.size,
-        hasSavedWorld: !!room.world,
-        lastSaved: room.lastSaved ? new Date(room.lastSaved).toISOString() : null,
-        worldSummary: room.world
-          ? {
-              points: room.world.points ?? 0,
-              energy: room.world.energy ?? 0,
-              happiness: room.world.happiness ?? 0,
-              round: room.world.round ?? 0,
-              trashRemaining: room.world.trash?.length ?? 0,
-              stats: room.world.stats ?? null,
-            }
-          : null,
-      })
-    )
-  }
-
-  // API 3: Reset a room (e.g. for a new class session)
-  if (pathname === '/api/room/reset' && req.method === 'POST') {
-    const roomName = parsedUrl.searchParams.get('room') || 'default'
-    roomManager.resetRoom(roomName)
-    res.writeHead(200, { 'Content-Type': 'application/json' })
-    return res.end(JSON.stringify({ status: 'ok', message: `Room "${roomName}" reset successfully.` }))
+    // looking never creates a room
+    const room = roomManager.rooms.get(roomName)
+    return json(200, {
+      room: roomName,
+      playersOnline: room?.clients.size ?? 0,
+      hasSavedWorld: !!room?.world,
+      lastSaved: room?.lastSaved ? new Date(room.lastSaved).toISOString() : null,
+      worldSummary: room?.world
+        ? {
+            points: room.world.points ?? 0,
+            energy: room.world.energy ?? 0,
+            happiness: room.world.happiness ?? 0,
+            round: room.world.round ?? 0,
+            trashRemaining: room.world.trash?.length ?? 0,
+            stats: room.world.stats ?? null,
+          }
+        : null,
+    })
   }
 
   // Accounts: /api/auth/* and /api/me*

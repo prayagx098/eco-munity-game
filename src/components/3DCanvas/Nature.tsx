@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { env } from '../../state/sceneRegistry'
 import { usePreset } from '../../state/settings'
 import { useGame, getTownEcoStatus } from '../../state/gameStore'
-import { NO_GRASS, PATHS, POND, RIVER, ROAD_W, ROAD_X, ROADS_EW, WALK_W, WORLD_HALF, collides } from '../../state/world'
+import { NO_GRASS, PATHS, POND, RIVER, ROAD_W, ROAD_X, ROADS_EW, WALK_W, WORLD_HALF, ROAD_SOUTH, collides } from '../../state/world'
 import { seeded } from './Weather'
 import { getTexture } from './textures'
 
@@ -90,7 +90,7 @@ export function Grass() {
     while (out.length < grass && tries < grass * 6) {
       tries++
       const x = (r() - 0.5) * (WORLD_HALF * 2 - 2)
-      const z = (r() - 0.5) * (WORLD_HALF * 2 - 2)
+      const z = -(WORLD_HALF - 1) + r() * (WORLD_HALF - 1 + ROAD_SOUTH)
       if (Math.abs(x - ROAD_X) < ROAD_W / 2 + WALK_W + 0.3) continue // north-south road & sidewalks
       if (ROADS_EW.some((r) => Math.abs(z - r.z) < ROAD_W / 2 + WALK_W + 0.3)) continue // cross roads & sidewalks
       if (z > RIVER.z0 - 1.6 && z < RIVER.z1 + 1.6) continue // river & banks

@@ -1,42 +1,51 @@
 import { Block } from './primitives'
 import { Pond, River } from './Nature'
-import { BRIDGE, PATHS, RIVER, ROADS_EW, ROAD_W, ROAD_X, WALK_W, WALL_GAP, WALL_X, WORLD_HALF } from '../../state/world'
+import { BRIDGE, PATHS, RIVER, ROADS_EW, ROAD_W, ROAD_X, WALK_W, WALL_GAP, WALL_X, ROAD_SOUTH, WORLD_HALF, WORLD_MAX_Z } from '../../state/world'
 
 const GRASS = '#7ccf4a'
 const PAVING = '#d9d5dc'
 const SAND = '#f2dc9b'
 const SIZE = WORLD_HALF * 2 + 2
 const HALF = ROAD_W / 2
+/** the town's grass ends at the gorge, where the valley's darker ground begins */
+const SEAM = 91
+const TOWN_Z = (SEAM - WORLD_HALF - 1) / 2
+const TOWN_D = SEAM + WORLD_HALF + 1
+const VALLEY_Z = (SEAM + WORLD_MAX_Z + 1) / 2
+const VALLEY_D = WORLD_MAX_Z + 1 - SEAM
+/** the main road and its pavements run from the north edge to ROAD_SOUTH */
+const ROAD_MID = (ROAD_SOUTH - WORLD_HALF - 1) / 2
+const ROAD_LEN = ROAD_SOUTH + WORLD_HALF + 1
 
 /** Grass, road, river, pond, bridges, paths and the low town wall */
 export function Ground() {
-  const lanes = Array.from({ length: Math.ceil((WORLD_HALF * 2) / 3) + 1 }, (_, i) => -WORLD_HALF + i * 3)
+  const lanes = Array.from({ length: Math.ceil((WORLD_HALF + ROAD_SOUTH) / 3) }, (_, i) => -WORLD_HALF + i * 3)
   const pillars = Array.from({ length: Math.ceil((WORLD_HALF * 2) / 3) }, (_, i) => -WORLD_HALF + 1 + i * 3).filter((z) => (z < -2 || z > 2) && (z < -27.8 || z > -25.2) && z < RIVER.z0 - 1 && ROADS_EW.every((r) => Math.abs(z - r.z) > WALL_GAP + 0.4))
   // side pavements of the main road stop where the cross roads begin
   const edges = ROADS_EW.flatMap((r) => [r.z - HALF - WALK_W, r.z + HALF + WALK_W])
-  const sideSegs: [number, number][] = [[-WORLD_HALF - 1, edges[0]], [edges[1], edges[2]], [edges[3], WORLD_HALF + 1]]
+  const sideSegs: [number, number][] = [[-WORLD_HALF - 1, edges[0]], [edges[1], edges[2]], [edges[3], ROAD_SOUTH]]
   const riverMid = (RIVER.z0 + RIVER.z1) / 2
   const riverW = RIVER.z1 - RIVER.z0
 
   return (
     <group>
       {/* Main grass slab + darker edge */}
-      <Block position={[0, -0.5, 0]} size={[SIZE, 1, SIZE]} color={GRASS} cast={false} roughness={0.9} tex="grass" texScale={5} bump={0.6} />
-      <Block position={[0, -1.6, 0]} size={[SIZE + 0.4, 1.2, SIZE + 0.4]} color="#8a5a2b" cast={false} tex="soil" texScale={3} />
+      <Block position={[0, -0.5, TOWN_Z]} size={[SIZE, 1, TOWN_D]} color={GRASS} cast={false} roughness={0.9} tex="grass" texScale={5} bump={0.6} />
+      <Block position={[0, -1.6, TOWN_Z]} size={[SIZE + 0.4, 1.2, TOWN_D]} color="#8a5a2b" cast={false} tex="soil" texScale={3} />
 
       {/* Southern expansion: The Ancient Valley ground slab (GTA-style country transition) */}
-      <Block position={[0, -0.5, 112.5]} size={[SIZE, 1, 66]} color="#68b843" cast={false} roughness={0.9} tex="grass" texScale={5} bump={0.6} />
-      <Block position={[0, -1.6, 112.5]} size={[SIZE + 0.4, 1.2, 66.4]} color="#6b4c2b" cast={false} tex="soil" texScale={3} />
+      <Block position={[0, -0.5, VALLEY_Z]} size={[SIZE, 1, VALLEY_D]} color="#68b843" cast={false} roughness={0.9} tex="grass" texScale={5} bump={0.6} />
+      <Block position={[0, -1.6, VALLEY_Z]} size={[SIZE + 0.4, 1.2, VALLEY_D]} color="#6b4c2b" cast={false} tex="soil" texScale={3} />
 
       {/* Maple Street pavement */}
-      <Block position={[-37, 0.02, 0]} size={[16, 0.04, SIZE]} color="#c9e8a8" cast={false} tex="grass" texScale={5} />
+      <Block position={[-37, 0.02, ROAD_MID]} size={[16, 0.04, ROAD_LEN]} color="#c9e8a8" cast={false} tex="grass" texScale={5} />
       {sideSegs.flatMap(([a, b]) => [
         <Block key={`w${a}`} position={[ROAD_X - HALF - WALK_W / 2, 0.08, (a + b) / 2]} size={[WALK_W, 0.16, b - a]} color="#d8d2c8" cast={false} tex="paving" texScale={1.4} />,
         <Block key={`e${a}`} position={[ROAD_X + HALF + WALK_W / 2, 0.08, (a + b) / 2]} size={[WALK_W, 0.16, b - a]} color="#d8d2c8" cast={false} tex="paving" texScale={1.4} />,
       ])}
 
       {/* Road */}
-      <Block position={[ROAD_X, 0.05, 0]} size={[ROAD_W, 0.1, SIZE]} color="#55565e" cast={false} roughness={0.95} tex="asphalt" texScale={3} bump={0.8} />
+      <Block position={[ROAD_X, 0.05, ROAD_MID]} size={[ROAD_W, 0.1, ROAD_LEN]} color="#55565e" cast={false} roughness={0.95} tex="asphalt" texScale={3} bump={0.8} />
       {lanes.filter((z) => ROADS_EW.every((r) => Math.abs(z - r.z) > HALF + 2.2)).map((z) => (
         <Block key={z} position={[ROAD_X, 0.115, z]} size={[0.18, 0.02, 1.4]} color="#ffffff" cast={false} />
       ))}

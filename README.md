@@ -51,12 +51,19 @@ and `window.ecoThree` (three.js state) in the browser console.
 
 On tablets an on-screen D-pad and action buttons appear, and you can pinch to zoom.
 
-## The town (120 × 120 units, 15 zones)
+## The map (210 × 345 units)
 
-🏙️ Town Plaza · 🏢 Eco-munity Center (town meetings) · ♻️ Recycling Center · 🦆 Duck Pond Park ·
-🌲 Pine Forest · ☀️ Sunny Fields (solar farm plot) · 🥕 Community Garden · 🐔 Happy Farm ·
-🏫 Green School (playground plot) · 🏘️ Maple Street · 🌊 Sparkle River (with bridges) · 🌳 Whispering Woods ·
-🏖️ Sunset Beach (pier, lifeguard, sea) · 🔭 Lookout Point (telescope) · 🦋 Butterfly Meadow
+**Town:** 🏙️ Town Plaza and fountain · 🏛️ Archaeology Centre · 🏫 CYBERSQUARE school · ♻️ Eco Waste Hub ·
+🦆 Duck Pond Park · 🌲 Pine Forest · ☀️ Sunny Fields · 🥕 Community Garden · 🐔 Happy Farm · 🏘️ Maple Street ·
+🌊 Sparkle River · 🌳 Whispering Woods · 🏖️ Sunset Beach · 🦋 Butterfly Meadow
+
+**Forgotten corners:** 📕 Old School Library (north-west) · ☀️ Sunwatch Hill (north-east) · 🚰 Old Waterworks (south-east)
+
+**Ancient Valley:** 🗼 Builders' Court · 🏺 Hanging Gardens · 🧩 Mural Hall · ⚙️ Hall of Gears · 🗿 Watching Heads ·
+🏚️ Lost Village · ✨ Sunken Sanctuary · 🔔 Echo Grove · 🔭 Star Observatory · 💧 Old Aqueduct · 💠 Crystal Cavern ·
+🛕 Great Temple
+
+Positions are in `src/state/world.ts` and `src/state/storySites.ts`.
 
 ## Activities
 
@@ -80,29 +87,40 @@ On tablets an on-screen D-pad and action buttons appear, and you can pinch to zo
 | ⚽ CYBERSQUARE school football | The school behind Maple Street has one gate in its north wall and a walkway around a big pitch. Walk into the ball to dribble it or press E to kick, and score between the posts. The ball can be taken out of the gate |
 | 🐶 The town dog | Walk up and press E to make friends; then it follows you |
 
-## 🎮 Two game modes
+## 🎮 One world, personal missions
 
-After signing in, choose a mode. **🏠 Menu** at the top of the screen returns to this choice.
+After signing in you go straight into the game, in the **default room**. To use a separate room, add its name to
+the address: `?room=class7`. Everyone who opens that address shares it.
 
-| | 📓 Campaign | 🌍 Multiplayer |
+| | Shared by everyone in the room | Your own |
 | --- | --- | --- |
-| Players | One | Many, in a room |
-| Story, puzzles, phone calls, journal | ✓ | – |
-| Chat, voice, gifts, shared eco jobs | – | ✓ |
-| Ancient Valley | Opens at level 7 | Open to explore; mystery machines do not work |
-| Network | Never joins a room (only saves your progress) | Joins the chosen room |
+| Town, litter, garden, trees, weather | ✓ | |
+| Chat, voice, gifts | ✓ | |
+| Missions, journal, puzzles, phone calls | | ✓ |
+| Eco jobs counted towards a mission | | ✓ (only what you do yourself) |
+| The bridge into the valley | | ✓ (comes down when you solve its puzzle) |
 
-In Multiplayer you can **create a room** (you get a 6-letter code), **join with a code** or enter the open
-**Town Square**. Tap the room code in the game to copy an invite link (`?room=code`).
+- A mission never starts by itself. Talk to **Nila** at the Old School Library, or to the archaeologists first.
+- **⏸ Pause mission** goes back to free play; **▶ Resume mission** carries on.
+- While you are on a mission, other players are faded, and hidden while you work a puzzle. Someone in a part of the
+  valley you have not opened is out of sight ("exploring ahead").
+- If the town runs out of something your mission needs (litter, leaks, thirsty crops...), more appears.
 
-In the Campaign the town starts fresh each visit; your story, coins, items and badges are saved.
+### Rooms and safety
+
+The default room is open to anyone who opens the game. For a class, share an address with a room name that is
+hard to guess. The server never lists room names.
+Looking at or resetting a room needs a teacher key: set `ADMIN_KEY` (16 or more characters) in the server's
+environment and send it as `Authorization: Bearer <key>` to `GET /api/room?room=code` or
+`POST /api/room/reset?room=code`. Without `ADMIN_KEY` both are switched off.
 
 ## 📜 Story: The Lost Chronicles of Thorne
 
 Sixteen levels in three acts, following Professor Thorne to the Sunken Sanctuary.
 
-- **Start:** answer Dr. Vance's call (**F**), then walk to the **Archaeology Centre** by the plaza and press **E**.
-- **Levels:** eco jobs, torn journal pages to find, and a 3D puzzle. The golden light shows where to go; **J** opens the journal.
+- **Start:** go to the **?** (Nila) or the **A** (Archaeology Centre) on the map and press **E**.
+- **Levels:** eco jobs, journal pages in brass tubes, and a 3D puzzle. The **mission marker** and purple route on the
+  map show where to go (**M** opens the full map); **J** opens the journal.
 - **Puzzles:** tap the pieces in the world, or use the panel buttons (keys 1–9, **R** resets, **Enter** pulls a lock).
   Hints unlock after wrong tries, many moves or a little while.
 - **Help:** Mr. Kabir gives advice at the Centre at any time.

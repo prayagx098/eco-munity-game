@@ -2,13 +2,14 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { RUIN_BACKDROPS, VALLEY_TRAILS, VALLEY_TREES, collides, trailDist } from '../../state/world'
+import { RUIN_BACKDROPS, VALLEY_TRAILS, VALLEY_TREES, WORLD_HALF, WORLD_MAX_Z, collides, trailDist } from '../../state/world'
 import { SITES } from '../../state/storySites'
 import { useStory } from '../../state/story'
 import { usePreset } from '../../state/settings'
 import { player } from '../../state/sceneRegistry'
 import { Arch, Many, Pillar, RuinWall, seededRandom, type Instance } from './ruinKit'
 import { Flame } from './rigs/kit'
+import { LostCity } from './LostCity'
 
 const pick = <T,>(list: T[], rnd: () => number) => list[Math.floor(rnd() * list.length)]
 
@@ -81,9 +82,10 @@ function Forest() {
 
 /** is this a good place for something to grow? (not on a trail, a puzzle court or the Sanctuary) */
 function wild(x: number, z: number, room: number) {
-  if (Math.abs(x) < 4.4 && z < 117) return false
-  if (Math.abs(x) < 13 && z > 115.5 && z < 137) return false
-  if (x > -29.5 && x < -14.5 && z > 102.5 && z < 115.5) return false
+  if (Math.abs(x) < 4.4 && z < 165) return false
+  if (Math.abs(x) < 13 && z > 163.5 && z < 185) return false
+  if (x > -36.5 && x < -21.5 && z > 124.5 && z < 137.5) return false
+  if (collides(x, z, 0.25)) return false
   if (trailDist(x, z) < room) return false
   return Object.values(SITES).every((s) => Math.hypot(x - s.x, z - s.z) > s.view / 2 + 0.4)
 }
@@ -96,19 +98,19 @@ function Undergrowth() {
       const out: Instance[] = []
       let placed = 0
       for (let tries = 0; placed < count && tries < count * 6; tries++) {
-        const x = (rnd() * 2 - 1) * 79
-        const z = 93.5 + rnd() * 51
+        const x = (rnd() * 2 - 1) * (WORLD_HALF - 1)
+        const z = 93.5 + rnd() * (WORLD_MAX_Z - 94)
         if (!wild(x, z, room)) continue
         out.push(...make(x, z))
         placed++
       }
       return out
     }
-    const tufts = scatter(grass ? 1500 : 450, 1.4, (x, z) => {
+    const tufts = scatter(grass ? 3800 : 1000, 1.4, (x, z) => {
       const color = pick(['#4f9a2f', '#6cb33f', '#3f8a28', '#87bf45'], rnd)
       return [0, 1, 2].map((i) => ({ p: [x + (i - 1) * 0.12, 0.17, z + (rnd() - 0.5) * 0.2] as [number, number, number], s: [1, 0.7 + rnd() * 0.9, 1] as [number, number, number], r: [(rnd() - 0.5) * 0.5, rnd() * 3, (i - 1) * 0.28] as [number, number, number], c: color }))
     })
-    const bushes = scatter(grass ? 230 : 90, 2, (x, z) => {
+    const bushes = scatter(grass ? 560 : 200, 2, (x, z) => {
       const s = 0.3 + rnd() * 0.38
       const color = pick(['#2f6b2a', '#3f7d2c', '#587f24', '#27613f'], rnd)
       return [
@@ -116,13 +118,13 @@ function Undergrowth() {
         { p: [x + s * 0.8, s * 0.45, z + s * 0.3], s: [s * 0.75, s * 0.65, s * 0.75], r: [0, rnd() * 3, 0], c: color },
       ]
     })
-    const flowers = scatter(grass ? 280 : 0, 1.5, (x, z) => [{ p: [x, 0.24, z], s: [1, 1, 1], r: [0, rnd() * 3, 0], c: pick(['#f9a8d4', '#fde047', '#ffffff', '#c4b5fd', '#fdba74'], rnd) }])
-    const rocks = scatter(130, 1.8, (x, z) => {
+    const flowers = scatter(grass ? 700 : 0, 1.5, (x, z) => [{ p: [x, 0.24, z], s: [1, 1, 1], r: [0, rnd() * 3, 0], c: pick(['#f9a8d4', '#fde047', '#ffffff', '#c4b5fd', '#fdba74'], rnd) }])
+    const rocks = scatter(300, 1.8, (x, z) => {
       const s = 0.18 + rnd() * 0.4
       return [{ p: [x, s * 0.45, z], s: [s * 1.3, s * 0.8, s], r: [rnd(), rnd() * 3, rnd()], c: pick(['#8f877f', '#a8a29e', '#78716c', '#7d8a68'], rnd) }]
     })
     // fallen column drums lying in the grass
-    const drums = scatter(26, 3, (x, z) => [{ p: [x, 0.36, z], s: [0.38, 0.7 + rnd() * 1.1, 0.38], r: [0, rnd() * 3, Math.PI / 2], c: pick(['#c3bbb0', '#a8a29e'], rnd) }])
+    const drums = scatter(60, 3, (x, z) => [{ p: [x, 0.36, z], s: [0.38, 0.7 + rnd() * 1.1, 0.38], r: [0, rnd() * 3, Math.PI / 2], c: pick(['#c3bbb0', '#a8a29e'], rnd) }])
     return { tufts, bushes, flowers, rocks, drums }
   }, [grass])
   return (
@@ -404,10 +406,12 @@ export function ValleyNature() {
           <Landmark kind={b.kind} w={b.w} />
         </group>
       ))}
+      <LostCity />
       {/* gateway arches over the roads into the west and east ruins, and broken walls beside the avenue */}
-      <Arch position={[-12, 0, 98.4]} span={3.6} height={2.8} turn={1.35} />
-      <Arch position={[10.8, 0, 99.2]} span={3.6} height={2.8} turn={1.3} />
-      {[[-11.5, 104, 5], [11.5, 106, 6], [-11, 118, 4], [11, 118, 5]].map(([x, z, wide], i) => (
+      <Arch position={[-13, 0, 113.5]} span={3.6} height={2.8} turn={1.35} />
+      <Arch position={[12, 0, 111.6]} span={3.6} height={2.8} turn={1.5} />
+      <Arch position={[0, 0, 160.5]} span={6.4} height={3.6} />
+      {[[-11.5, 104, 5], [11.5, 106, 6], [-11, 122, 4], [11, 124, 5], [-11, 146, 6], [11, 140, 4]].map(([x, z, wide], i) => (
         <RuinWall key={i} position={[x, 0, z]} width={wide} height={1.4 + (i % 2) * 0.5} seed={60 + i} turn={Math.PI / 2} />
       ))}
     </group>

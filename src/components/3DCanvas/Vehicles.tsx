@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Group } from 'three'
 import { bodies, carNet, carState, npcPositions, player, remotePlayers } from '../../state/sceneRegistry'
 import { bridge } from '../../state/netBridge'
-import { STANDS, VEHICLES, LANE_OFF, ROAD_W, ROAD_X, WORLD_HALF, JUNCTIONS, groundY, lightState, rideY, surfaceY, type VehicleEntity, type VehicleKind } from '../../state/world'
+import { STANDS, VEHICLES, LANE_OFF, ROAD_W, ROAD_X, ROAD_SOUTH, WORLD_HALF, JUNCTIONS, groundY, lightState, rideY, surfaceY, type VehicleEntity, type VehicleKind } from '../../state/world'
 import { Label, Marker, Near } from './primitives'
 import { useGame, isNight } from '../../state/gameStore'
 
@@ -1121,13 +1121,15 @@ function Car({ c }: { c: CarSpec }) {
     }
 
     const lim = WORLD_HALF - 3.6
+    // the north–south road stops short of the gorge
+    const end = alongZ ? ROAD_SOUTH - 3.6 : lim
     const net = !bridge.isHost ? carNet.get(c.id) : undefined
     if (net) {
       // follow the host's car so everybody sees the same traffic
       const age = Math.min(0.4, (performance.now() - net.at) / 1000)
       let target = net.p + net.v * age * c.lane
-      if (target > lim) target -= lim * 2
-      if (target < -lim) target += lim * 2
+      if (target > end) target -= end + lim
+      if (target < -lim) target += end + lim
       const diff = target - s.p
       if (Math.abs(diff) > 12) s.p = target
       else s.p += diff * Math.min(1, dt * 9)
@@ -1138,8 +1140,8 @@ function Car({ c }: { c: CarSpec }) {
       s.v += (want - s.v) * Math.min(1, dt * (blocked ? 4 : 1.5))
       s.p += s.v * dt * c.lane
       s.odo += s.v * dt
-      if (s.p > lim) s.p = -lim
-      if (s.p < -lim) s.p = lim
+      if (s.p > end) s.p = -lim
+      if (s.p < -lim) s.p = end
       if (bridge.isHost) carState.set(c.id, { p: s.p, v: s.v })
     }
     const x = alongZ ? lat : s.p

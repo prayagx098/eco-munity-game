@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
+import { drawRich } from '../../../icons'
 
 export type V3 = [number, number, number]
 
@@ -21,12 +22,20 @@ export function textTexture(text: string, { fg = '#1c1917', bg = '', size = 128 
     g.roundRect(0, 0, size, size, size * 0.28)
     g.fill()
   }
-  g.fillStyle = fg
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  const long = [...text].length
-  g.font = `800 ${Math.floor(size * (long > 2 ? 1.25 / long : 0.7))}px Georgia, serif`
-  g.fillText(text, size / 2, size / 2 + size * 0.04)
+  const long = [...text.replace(/\uFE0F/g, '')].length
+  const px = Math.floor(size * (long > 2 ? 1.25 / long : 0.7))
+  // the plate behind the words is kept, so they can be painted again once an icon has loaded
+  const plate = g.getImageData(0, 0, size, size)
+  const paint = () => {
+    g.putImageData(plate, 0, 0)
+    g.fillStyle = fg
+    g.font = `800 ${px}px Georgia, serif`
+    drawRich(g, text, size / 2, size / 2 + size * 0.04, px, () => {
+      paint()
+      if (t) t.needsUpdate = true
+    })
+  }
+  paint()
   t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4

@@ -4,8 +4,7 @@ import { useGame } from '../../state/gameStore'
 import { HAIR_COLORS, PANTS_COLORS, SHIRT_COLORS } from '../../state/gameData'
 import { requestFullscreenSafe } from '../../utils/fullscreen'
 import { useAuth } from '../../state/auth'
-import { roomName, useMode } from '../../state/mode'
-import { ModeMenu } from './ModeMenu'
+import { useRoom } from '../../state/room'
 
 const INPUT = 'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
 
@@ -107,24 +106,9 @@ function AuthGate() {
   )
 }
 
-/** shown while a room is being joined */
-function Joining() {
-  const screen = useGame((s) => s.screen)
-  const room = useMode((s) => s.room)
-  if (screen !== 'welcome') return null
-  return (
-    <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-slate-950/70 text-white backdrop-blur-md">
-      <div className="animate-pulse text-5xl">🌍</div>
-      <div className="text-sm font-bold">Joining room {roomName(room)}…</div>
-    </div>
-  )
-}
-
 export function WelcomeModal() {
   const status = useAuth((a) => a.status)
-  const mode = useMode((s) => s.mode)
-  const ready = useMode((s) => s.netReady)
+  const ready = useRoom((s) => s.ready)
   if (status !== 'in' && status !== 'guest') return <AuthGate />
-  if (!mode) return <ModeMenu />
-  return ready ? <AutoStart /> : <Joining />
+  return ready ? <AutoStart /> : null
 }

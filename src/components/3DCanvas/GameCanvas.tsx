@@ -47,6 +47,7 @@ import { GreenHeart } from './GreenHeart'
 import { Ruins } from './Ruins'
 import { PuzzleRigs } from './rigs/PuzzleRigs'
 import { ArchaeologyCentre } from './ArchaeologyCentre'
+import { TownSecrets } from './TownSecrets'
 import { ValleyNature } from './ValleyNature'
 import { RelicBurst } from './RelicBurst'
 import { JournalPages } from './JournalPages'
@@ -573,6 +574,7 @@ export function GameCanvas() {
       <ValleyNature />
       <PuzzleRigs />
       <ArchaeologyCentre />
+      <TownSecrets />
       <RelicBurst />
       <JournalPages />
       <Trucks />

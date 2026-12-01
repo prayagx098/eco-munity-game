@@ -161,3 +161,14 @@ button:focus-visible {
 .handwritten {
   font-family: 'Bradley Hand', 'Segoe Print', 'Chalkboard SE', 'Comic Neue', 'Comic Sans MS', cursive;
 }
+
+/* the game's own icons sit in a line of text like letters do, and grow with the text size */
+img.eco-icon {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  max-width: none;
+  vertical-align: -0.28em;
+  user-select: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}

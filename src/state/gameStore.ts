@@ -25,7 +25,6 @@ import { sfx, type SfxName } from '../audio/audio'
 import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet, type Cat, type Wallet } from './shop'
 import { PROJECT_BY_ID, type Program } from './projects'
 import { SITES, storySite } from './storySites'
-import { isMultiplayer } from './mode'
 import { guideGate } from './guideGate'
 import { PROJECT_COINS, QUIZ_COIN, initEarning } from './earn'
 import { GOOD_BY_ID, READ_FACTS, pickMaterials, usedSlots } from './goods'
@@ -252,6 +251,8 @@ export type Action =
   | { kind: 'reward'; points?: number; energy?: number; happiness?: number; x?: number; z?: number; label?: string }
   | { kind: 'kick'; x: number; z: number; h: number }
   | { kind: 'whistle' }
+  /** a player's mission needs more of an eco job than the town has left */
+  | { kind: 'supplies'; stat: keyof Stats; n: number }
 
 export interface Actor {
   id: string
@@ -538,6 +539,7 @@ export interface GameState {
   performInteraction: (n: Interaction) => void
   dropCarried: () => void
   dispatch: (a: Action) => void
+  requestSupplies: (stat: keyof Stats, n: number) => void
   performAction: (a: Action, actor: Actor) => ActionResult | null
   applyResult: (r: ActionResult | null) => void
   collectCoin: (id: string) => void
@@ -836,7 +838,6 @@ export const useGame = create<GameState>()((set, get) => {
         ;[0, 1].forEach(() => get().spawnTrash(...randomPondSpot(), true))
       }
       const others = Object.keys(get().remotes).length
-      if (isMultiplayer()) get().pushToast({ kind: 'info', emoji: '🗺️', title: 'The Ancient Valley is open', text: 'Explore the mystery places. Their machines only work in the Campaign.' })
       get().pushToast({
         kind: 'info',
         emoji: '👋',
@@ -1680,9 +1681,20 @@ export const useGame = create<GameState>()((set, get) => {
       }
     },
 
+    /** like dispatch, but silent: it never marks the player as busy */
+    requestSupplies: (stat, n) => {
+      const a: Action = { kind: 'supplies', stat, n }
+      if (bridge.isHost) {
+        get().performAction(a, me())
+        bridge.worldDirty()
+      } else bridge.send({ t: 'act', to: bridge.hostId, a })
+    },
+
     applyResult: (r) => {
       set({ pending: false })
       if (!r) return
+      // only what this player did themselves counts towards their own mission
+      if (r.stat && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('eco-my-job', { detail: r.stat }))
       if ('carrying' in r) set({ carrying: r.carrying ?? null })
       if ('vehicle' in r) {
         player.vehicle = r.vehicle ?? null
@@ -1717,6 +1729,33 @@ export const useGame = create<GameState>()((set, get) => {
       const team = (emoji: string, title: string) => get().teamEvent(actor.id, { kind: 'team', emoji, title: `${actor.name} ${title}`, text: 'Great teamwork!' })
 
       switch (a.kind) {
+        case 'supplies': {
+          // make sure the shared town has enough of whatever a player's mission asks for
+          const left = Math.max(0, Math.min(6, Math.floor(a.n) || 0))
+          if (!left) return null
+          if (a.stat === 'sorted') {
+            for (let i = s.trash.filter((t) => !t.inPond).length; i < left + 2; i++) get().spawnTrash((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 8)
+          } else if (a.stat === 'pondCleaned') {
+            for (let i = s.trash.filter((t) => t.inPond).length; i < left; i++) get().spawnTrash(POND.x + (Math.random() - 0.5) * 6, POND.z + (Math.random() - 0.5) * 6, true)
+          } else if (a.stat === 'watered') {
+            if (Object.values(s.plots).filter((v) => v >= 60).length < left) set({ plots: { ...s.plots, 'plot-0': 85, 'plot-1': 80, 'plot-2': 75 } })
+          } else if (a.stat === 'trees') {
+            const open = s.saplings.filter((p) => !p.planted).length
+            if (open < left) {
+              const extra = SAPLING_SPOTS.filter(([x, z]) => !s.saplings.some((p) => Math.hypot(p.x - x, p.z - z) < 1.5))
+                .slice(0, left - open)
+                .map(([x, z], i) => ({ id: `story-sapling-${Date.now()}-${i}`, x, z, planted: false }))
+              set({ saplings: makeRoomForTrees([...s.saplings, ...extra], s.elapsed, left) })
+            }
+          } else if (a.stat === 'tapsFixed') {
+            if (TAPS.filter((t) => s.leaks[t.id]).length < left) set({ leaks: { ...s.leaks, ...Object.fromEntries(TAPS.slice(0, left).map((t) => [t.id, true])) } })
+          } else if (a.stat === 'lightsOff') {
+            if (HOUSES.filter((h) => s.lights[h.id]).length < left) set({ lights: { ...s.lights, [HOUSES[1].id]: true, [HOUSES[3].id]: true, [HOUSES[5].id]: true } })
+          } else if (a.stat === 'turned') {
+            if (HEAPS.filter((h) => s.heaps[h.id]).length < left) set({ heaps: { ...s.heaps, ...Object.fromEntries(HEAPS.slice(0, left).map((h) => [h.id, true])) } })
+          }
+          return null
+        }
         case 'pickup': {
           const item = s.trash.find((t) => t.id === a.id)
           if (!item) return { toast: { kind: 'info', emoji: '🙂', title: 'Someone already picked that up!' } }

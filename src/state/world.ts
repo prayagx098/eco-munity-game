@@ -7,13 +7,17 @@
  */
 import { SITES } from './storySites'
 
-export const WORLD_HALF = 80
-export const WORLD_MIN_X = -80
-export const WORLD_MAX_X = 80
-export const WORLD_MIN_Z = -80
-export const WORLD_MAX_Z = 145
+export const WORLD_HALF = 105
+export const WORLD_MIN_X = -105
+export const WORLD_MAX_X = 105
+export const WORLD_MIN_Z = -105
+export const WORLD_MAX_Z = 240
+/** where the main road stops in the south, well short of the great gorge */
+export const ROAD_SOUTH = 80
 /** zones in the southern valley, which stays shut until the story opens its gate */
-export const VALLEY_ZONES = ['gears', 'sanctuary', 'canyon', 'court', 'gardens', 'mural', 'grove', 'observatory', 'springs', 'cavern', 'ruins']
+export const VALLEY_ZONES = ['gears', 'sanctuary', 'canyon', 'court', 'gardens', 'mural', 'grove', 'observatory', 'springs', 'cavern', 'temple', 'heads', 'village', 'ruins']
+/** rows of columns down the valley avenue */
+export const COLONNADE_ZS = [100, 108, 116, 124, 132, 140, 148, 156]
 /** the barrier across the arch bridge */
 export const GATE_BARRIER_Z = 82.8
 export const GATE_BARRIER = [-2.9, -1.7, 0, 1.7, 2.9].map((x) => ({ x, z: GATE_BARRIER_Z, r: 0.75 }))
@@ -142,8 +146,41 @@ export const WASTE_PLANT = rect(-48, -34.5, 8, 10)
 export const COMPOST_YARD: XZ = [-64, -34.5]
 /** the paved yard in front of the hub */
 export const HUB_YARD = { x0: -68, x1: -44, z0: HUB_FACE_Z, z1: -21.7 }
-/** the Green Heart crystal on its pedestal in the plaza (the story's centrepiece) */
-export const HEART_POS: XZ = [-2.6, -3.4]
+/** the great sundial on Sunwatch Hill, forgotten in the far north-east corner, with the Sun-Disc floating over it */
+export const HEART_POS: XZ = [SITES.meridian.x, SITES.meridian.z]
+/** the town fountain in the middle of the plaza */
+export const FOUNTAIN: XZ = [-2.6, -3.4]
+/** the ring of standing stones round the sundial, open to the south where the old path comes in */
+export const SUNWATCH_STONES: XZ[] = Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2)
+  .filter((a) => !(Math.sin(a) > 0.8))
+  .map((a) => [SITES.meridian.x + Math.cos(a) * 8.5, SITES.meridian.z + Math.sin(a) * 8.5] as XZ)
+/** the ruined walls of the Old School Library, behind and beside the floorboard hatch */
+export const LIBRARY_WALLS: Rect[] = [
+  { x0: SITES.desk.x - 6, x1: SITES.desk.x + 6, z0: SITES.desk.z - 4.4, z1: SITES.desk.z - 3.6 },
+  { x0: SITES.desk.x - 6.4, x1: SITES.desk.x - 5.6, z0: SITES.desk.z - 4.4, z1: SITES.desk.z + 2 },
+]
+/** the great broken arches behind the old waterworks */
+export const WATERWORKS: XZ = [SITES.sluice.x, SITES.sluice.z - 7.5]
+/** old footpaths that lead from the cross roads out to the forgotten places */
+const OLD_PATHS: Rect[] = [
+  { x0: SITES.desk.x - 1.2, x1: SITES.desk.x + 1.2, z0: SITES.desk.z + 3, z1: -52.8 },
+  { x0: SITES.meridian.x - 1.2, x1: SITES.meridian.x + 1.2, z0: SITES.meridian.z + 7, z1: -52.8 },
+  { x0: SITES.sentinel.x - 1.2, x1: SITES.sentinel.x + 1.2, z0: SITES.sentinel.z + 4, z1: -52.8 },
+  { x0: SITES.sluice.x - 1.2, x1: SITES.sluice.x + 1.2, z0: 53.8, z1: SITES.sluice.z - 3 },
+  { x0: SITES.singing.x - 1.2, x1: SITES.singing.x + 1.2, z0: 53.8, z1: SITES.singing.z - 4 },
+]
+/** places outside the valley that stay clear of wild trees: [x, z, radius] */
+const TOWN_CLEARINGS: [number, number, number][] = [
+  [SITES.desk.x, SITES.desk.z, 16],
+  [SITES.meridian.x, SITES.meridian.z, 12],
+  [SITES.sentinel.x, SITES.sentinel.z, 7],
+  [SITES.sluice.x, SITES.sluice.z - 3, 13],
+  [SITES.singing.x, SITES.singing.z, 8],
+  // where journal pages lie
+  [-14, 68, 2.5], [-52, 66, 2.5], [-86, 60, 2.5], [60, -60, 2.5], [80, -66, 2.5],
+]
+const onOldPath = (x: number, z: number, room: number) => OLD_PATHS.some((p) => x > p.x0 - room && x < p.x1 + room && z > p.z0 - room && z < p.z1 + room)
+const inTownClearing = (x: number, z: number) => onOldPath(x, z, 2) || TOWN_CLEARINGS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)
 export const BARN = rect(36, 14, 7, 6)
 export const POND = { x: 20, z: -20, r: 6 }
 
@@ -242,7 +279,7 @@ export const NO_GRASS: Rect[] = [
   BEACH,
   LEARNING_CORNER,
   { x0: -1.5, x1: 1.5, z0: -WORLD_HALF, z1: -24 },
-  { x0: ROAD_X - ROAD_W / 2 - WALK_W - 0.3, x1: ROAD_X + ROAD_W / 2 + WALK_W + 0.3, z0: -WORLD_HALF, z1: WORLD_HALF },
+  { x0: ROAD_X - ROAD_W / 2 - WALK_W - 0.3, x1: ROAD_X + ROAD_W / 2 + WALK_W + 0.3, z0: -WORLD_HALF, z1: ROAD_SOUTH },
   SCHOOL_BUILDING,
   ...ROADS_EW.map((r) => ({ x0: -WORLD_HALF - 1, x1: WORLD_HALF + 1, z0: r.z - ROAD_W / 2 - WALK_W - 0.3, z1: r.z + ROAD_W / 2 + WALK_W + 0.3 })),
   SCHOOL,
@@ -250,6 +287,7 @@ export const NO_GRASS: Rect[] = [
   HUB_YARD,
   { x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
   { x0: 2.2, x1: 12.8, z0: 11.7, z1: 19.3 }, // the Archaeology Centre
+  { x0: SITES.desk.x - 7, x1: SITES.desk.x + 6, z0: SITES.desk.z - 5, z1: SITES.desk.z + 3 }, // the Old School Library
 ]
 
 const FLOWER_BEDS_ALL: { x: number; z: number; w: number; d: number }[] = [
@@ -450,6 +488,8 @@ const T = {
   woods: { label: '🌳 Whispering Woods', x: 0, z: 42, color: '#15803d' },
   meadow: { label: '🦋 Butterfly Meadow', x: 40, z: 53, color: '#be185d' },
   river: { label: '🌊 Sparkle River', x: 0, z: 33, color: '#0369a1' },
+  library: { label: '📕 Old School Library', x: SITES.desk.x, z: SITES.desk.z, color: '#7c2d12' },
+  sunwatch: { label: '☀️ Sunwatch Hill', x: SITES.meridian.x, z: SITES.meridian.z, color: '#a16207' },
 }
 export const SIGNPOSTS: Signpost[] = [
   { x: 4, z: 7.5, targets: [T.pond, T.garden, T.farm, T.school, T.beach] },
@@ -457,8 +497,8 @@ export const SIGNPOSTS: Signpost[] = [
   { x: -15, z: -2.5, targets: [T.recycle, T.plaza, T.sports, T.maple] },
   { x: -19, z: 3.8, targets: [T.sports, T.maple, T.plaza] },
   { x: -35.5, z: -21, targets: [T.sports, T.plaza, T.maple] },
-  { x: 4.5, z: -19, targets: [T.learning, T.school, T.plaza] },
-  { x: -17.5, z: -42, targets: [T.learning, T.recycle, T.forest, T.plaza] },
+  { x: 4.5, z: -19, targets: [T.learning, T.sunwatch, T.school, T.plaza] },
+  { x: -17.5, z: -42, targets: [T.learning, T.library, T.recycle, T.forest, T.plaza] },
   { x: -17.5, z: 53, targets: [T.meadow, T.river, T.plaza] },
   { x: -3.5, z: 24, targets: [T.woods, T.river, T.plaza, T.school] },
 ]
@@ -501,6 +541,7 @@ const TREES_ALL: [number, number, number][] = [
 /** Trees never stand on the cross roads or main road */
 export const TREES: [number, number, number][] = TREES_ALL.filter(
   ([x, z]) =>
+    !inTownClearing(x, z) &&
     Math.abs(x - ROAD_X) > 7.5 &&
     ROADS_EW.every((r) => Math.abs(z - r.z) > 7.5) &&
     !(x > 9.5 && x < 30.5 && z > -30.5 && z < -10) &&
@@ -516,9 +557,9 @@ function marginTrees(): [number, number, number][] {
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const out: [number, number, number][] = []
-  for (let i = 0; i < 420 && out.length < 90; i++) {
+  for (let i = 0; i < 1600 && out.length < 230; i++) {
     const x = (rnd() * 2 - 1) * (WORLD_HALF - 2.5)
-    const z = (rnd() * 2 - 1) * (WORLD_HALF - 2.5)
+    const z = -(WORLD_HALF - 2.5) + rnd() * (WORLD_HALF - 2.5 + ROAD_SOUTH)
     if (Math.abs(x) < 61 && Math.abs(z) < 61) continue // the old town area is already planted
     if (Math.abs(x - ROAD_X) < 8) continue
     if (ROADS_EW.some((r) => Math.abs(z - r.z) < 7.5)) continue
@@ -527,6 +568,7 @@ function marginTrees(): [number, number, number][] {
     if (Math.abs(x) < 12 && z < -53) continue // the Learning Centre and its forecourt
     if (x > 30 && x < 47 && z > -16 && z < -10) continue // the wind farm
     if (x > ECO_HUB.x0 - 4 && x < ECO_HUB.x1 + 4 && z > ECO_HUB.z0 - 4 && z < HUB_YARD.z1 + 4) continue // the Eco Waste Hub
+    if (inTownClearing(x, z) || out.some((t) => Math.hypot(t[0] - x, t[1] - z) < 3.2)) continue
     out.push([x, z, 0.9 + rnd() * 0.5])
   }
   return out
@@ -575,22 +617,52 @@ export interface Zone extends Rect {
 
 /** an open-fronted museum by the plaza: walls on the north and west, so the camera can see inside */
 export const ARCHAEOLOGY = rect(7.5, 15.5, 10, 7)
-export type GuideId = 'vance' | 'kabir'
-/** the two people who work there (rot is the way they face when nobody is talking to them) */
+export type GuideId = 'vance' | 'kabir' | 'nila'
+/**
+ * The two people who work there, and Nila, who found the first clue and waits beside it.
+ * (rot is the way they face when nobody is talking to them)
+ */
 export const GUIDES: { id: GuideId; name: string; x: number; z: number; rot: number }[] = [
   { id: 'kabir', name: 'Mr. Kabir', x: 5.2, z: 14.5, rot: 0.5 },
   { id: 'vance', name: 'Dr. Vance', x: 9.6, z: 14.3, rot: 0.2 },
+  { id: 'nila', name: 'Nila', x: SITES.desk.x + 3.8, z: SITES.desk.z + 1.6, rot: 0.6 },
 ]
 
 /** a great ruin stands just behind (north of) each valley puzzle, where it never hides the puzzle from the camera */
 export const RUIN_BACKDROPS: { kind: 'tower' | 'terrace' | 'mural' | 'grove' | 'observatory' | 'aqueduct' | 'cavern'; x: number; z: number; w: number }[] = [
-  { kind: 'tower', x: -48, z: 98, w: 7 },
-  { kind: 'terrace', x: 30, z: 99, w: 7.5 },
-  { kind: 'mural', x: 52, z: 102.4, w: 6 },
-  { kind: 'grove', x: -58, z: 123.6, w: 5 },
-  { kind: 'observatory', x: -34, z: 127.2, w: 7 },
-  { kind: 'aqueduct', x: 34, z: 128, w: 9 },
-  { kind: 'cavern', x: 58, z: 123.6, w: 8 },
+  { kind: 'tower', x: -62, z: 111, w: 7 },
+  { kind: 'terrace', x: 39, z: 112, w: 7.5 },
+  { kind: 'mural', x: 68, z: 120.4, w: 6 },
+  { kind: 'grove', x: -75, z: 177.6, w: 5 },
+  { kind: 'observatory', x: -44, z: 186.2, w: 7 },
+  { kind: 'aqueduct', x: 44, z: 187, w: 9 },
+  { kind: 'cavern', x: 75, z: 177.6, w: 8 },
+]
+
+/* ------------------------------------------------------------------ */
+/* The lost city                                                        */
+/* ------------------------------------------------------------------ */
+
+/** the stepped Great Temple that closes the valley to the south */
+export const TEMPLE: XZ = [0, 224]
+export const TEMPLE_BASE = 26
+/** giant stone heads that watch the western road: [x, z, size, facing] */
+export const STONE_HEADS: [number, number, number, number][] = [
+  // all turned to face roughly south-east, so their faces can be seen
+  [-88, 146, 1.25, 0.7], [-86, 156, 1, 1.05], [-70, 147, 0.9, 0.35], [-69, 159, 1.15, 0.55], [-90, 164, 0.85, 1.15],
+]
+/** roofless houses of the lost village, open to the south: [x, z, width, depth] */
+export const VILLAGE_HOUSES: [number, number, number, number][] = [
+  [56, 148, 6, 5], [66, 146, 5, 4.5], [77, 150, 6.5, 5], [57, 164, 5, 4.5], [78, 163, 5.5, 5],
+]
+export const houseWalls = ([x, z, w, d]: [number, number, number, number]): Rect[] => [
+  rect(x, z - d / 2, w, 0.5),
+  rect(x - w / 2, z, 0.5, d),
+  rect(x + w / 2, z, 0.5, d),
+]
+/** tall carved needles standing along the old roads: [x, z, height] */
+export const OBELISKS: [number, number, number][] = [
+  [-10, 190, 7], [10, 190, 7], [-10, 202, 8.5], [10, 202, 8.5], [-46, 150, 6], [26, 142, 6.5], [92, 192, 5.5], [-30, 214, 6], [30, 214, 6],
 ]
 
 /* ------------------------------------------------------------------ */
@@ -599,15 +671,17 @@ export const RUIN_BACKDROPS: { kind: 'tower' | 'terrace' | 'mural' | 'grove' | '
 
 /** stone trails joining the ruins; each is a list of points */
 export const VALLEY_TRAILS: XZ[][] = [
-  [[0, 97], [-16, 99], [-34, 101], [-45, 104]],
-  [[0, 97], [14, 100], [27, 104], [42, 101], [52, 105]],
-  [[-48, 108], [-60, 116], [-58, 127]],
-  [[-54, 130], [-45, 126], [-36, 130]],
-  [[-14, 130], [-22, 126], [-31, 131]],
-  [[14, 130], [22, 127], [31, 131]],
-  [[37, 133], [46, 128], [55, 130]],
-  [[52, 111], [60, 119], [58, 127]],
-  [[0, 112], [-12, 110], [-19, 111]],
+  [[0, 112], [-22, 116], [-46, 113], [-57, 119]],
+  [[0, 112], [18, 111], [33, 119], [54, 114], [63, 129]],
+  [[-64, 125], [-79, 152], [-80, 176], [-81, 187]],
+  [[-70, 189], [-59, 188], [-48, 198]],
+  [[-16, 181], [-30, 184], [-40, 197]],
+  [[16, 181], [30, 184], [40, 197]],
+  [[49, 197], [61, 188], [70, 189]],
+  [[73, 129], [68, 155], [82, 178]],
+  [[0, 148], [-15, 141], [-23, 138]],
+  [[0, 154], [28, 157], [66, 155]],
+  [[0, 184], [0, 206]],
 ]
 
 const segDist = (x: number, z: number, a: XZ, b: XZ) => {
@@ -621,10 +695,12 @@ export const trailDist = (x: number, z: number) => Math.min(...VALLEY_TRAILS.fla
 /** places in the valley that must stay open: [x, z, radius] */
 const VALLEY_CLEARINGS: [number, number, number][] = [
   // the puzzle courts
-  [-48, 104, 7.5], [30, 104, 7], [52, 107, 6.5], [-22, 109, 10], [-58, 130, 7.5], [-34, 133, 7], [34, 133, 6.5], [58, 130, 7.5], [0, 126, 17],
+  [-62, 117, 7.5], [39, 117, 7], [68, 125, 6.5], [-29, 131, 10], [-75, 184, 7.5], [-44, 192, 7], [44, 192, 6.5], [75, 184, 7.5], [0, 174, 17],
+  // the Great Temple, the Watching Heads and the lost village
+  [0, 222, 19], [-79, 154, 14], [67, 155, 15],
   // where journal pages lie
-  [-30, 99, 2], [-68, 113, 2], [16, 98, 2], [44, 97, 2], [70, 100, 2], [41, 118, 2], [-40, 117, 2], [-11, 99, 2], [-71, 121, 2], [-46, 141, 2], [-74, 142, 2],
-  [-17, 140, 2], [-46, 121, 2], [-16, 121, 2], [18, 141, 2], [71, 121, 2], [46, 142, 2], [-71, 97, 2], [71, 143, 2], [0, 143, 2],
+  [-39, 103, 2], [-88, 135, 2], [21, 101, 2], [57, 99, 2], [91, 107, 2], [53, 142, 2], [-50, 141, 2], [-13, 102, 2], [-92, 170, 2], [-60, 205, 2], [-95, 207, 2],
+  [-21, 204, 2], [-58, 171, 2], [-20, 156, 2], [23, 208, 2], [92, 170, 2], [60, 206, 2], [-93, 100, 2], [92, 212, 2], [0, 203, 2],
 ]
 
 export interface ValleyPlant {
@@ -641,12 +717,13 @@ export const VALLEY_TREES: ValleyPlant[] = (() => {
   let seed = 1973
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const out: ValleyPlant[] = []
-  for (let i = 0; i < 4000 && out.length < 190; i++) {
-    const x = (rnd() * 2 - 1) * 77.5
-    const z = 94.5 + rnd() * 49
+  for (let i = 0; i < 14000 && out.length < 520; i++) {
+    const x = (rnd() * 2 - 1) * (WORLD_MAX_X - 2.5)
+    const z = 94.5 + rnd() * (WORLD_MAX_Z - 96)
     const kind = rnd() < 0.34 ? 0 : rnd() < 0.6 ? 1 : 2
     const s = 0.85 + rnd() * (kind === 0 ? 0.75 : 0.45)
-    if (Math.abs(x) < 10 && z < 119) continue // the avenue and its colonnade
+    if (Math.abs(x) < 10 && z < 167) continue // the avenue and its colonnade
+    if (OBELISKS.some(([a, b]) => Math.hypot(x - a, z - b) < 2.6)) continue
     if (RUIN_BACKDROPS.some((b) => Math.abs(x - b.x) < b.w / 2 + 1.6 && Math.abs(z - b.z) < 2.4)) continue
     if (trailDist(x, z) < 2.6) continue
     if (VALLEY_CLEARINGS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.6)) continue
@@ -658,18 +735,24 @@ export const VALLEY_TREES: ValleyPlant[] = (() => {
 
 /** First match wins, so put small zones before big ones */
 export const ZONES: Zone[] = [
-  { id: 'gears', name: 'Hall of Gears', emoji: '⚙️', x0: -34, x1: -14, z0: 102, z1: 118 },
-  { id: 'sanctuary', name: 'Sunken Sanctuary', emoji: '✨', x0: -22, x1: 22, z0: 116, z1: 138 },
-  { id: 'court', name: "The Builders' Court", emoji: '🗼', x0: -62, x1: -38, z0: 96, z1: 116 },
-  { id: 'gardens', name: 'The Hanging Gardens', emoji: '🏺', x0: 20, x1: 40, z0: 96, z1: 115 },
-  { id: 'mural', name: 'The Mural Hall', emoji: '🧩', x0: 43, x1: 66, z0: 97, z1: 117 },
-  { id: 'grove', name: 'The Echo Grove', emoji: '🔔', x0: -70, x1: -48, z0: 120, z1: 142 },
-  { id: 'observatory', name: 'The Star Observatory', emoji: '🔭', x0: -44, x1: -23, z0: 122, z1: 143 },
-  { id: 'springs', name: 'The Old Aqueduct', emoji: '💧', x0: 23, x1: 44, z0: 122, z1: 143 },
-  { id: 'cavern', name: 'The Crystal Cavern', emoji: '💠', x0: 48, x1: 70, z0: 120, z1: 142 },
+  { id: 'gears', name: 'Hall of Gears', emoji: '⚙️', x0: -42, x1: -16, z0: 120, z1: 144 },
+  { id: 'sanctuary', name: 'Sunken Sanctuary', emoji: '✨', x0: -22, x1: 22, z0: 162, z1: 186 },
+  { id: 'court', name: "The Builders' Court", emoji: '🗼', x0: -76, x1: -48, z0: 106, z1: 130 },
+  { id: 'gardens', name: 'The Hanging Gardens', emoji: '🏺', x0: 26, x1: 52, z0: 106, z1: 130 },
+  { id: 'mural', name: 'The Mural Hall', emoji: '🧩', x0: 56, x1: 84, z0: 112, z1: 138 },
+  { id: 'grove', name: 'The Echo Grove', emoji: '🔔', x0: -92, x1: -62, z0: 172, z1: 198 },
+  { id: 'observatory', name: 'The Star Observatory', emoji: '🔭', x0: -58, x1: -31, z0: 180, z1: 206 },
+  { id: 'springs', name: 'The Old Aqueduct', emoji: '💧', x0: 31, x1: 58, z0: 180, z1: 206 },
+  { id: 'cavern', name: 'The Crystal Cavern', emoji: '💠', x0: 62, x1: 90, z0: 172, z1: 198 },
+  { id: 'temple', name: 'The Great Temple', emoji: '🛕', x0: -26, x1: 26, z0: 204, z1: WORLD_MAX_Z },
+  { id: 'heads', name: 'The Watching Heads', emoji: '🗿', x0: -96, x1: -64, z0: 140, z1: 170 },
+  { id: 'village', name: 'The Lost Village', emoji: '🏚️', x0: 48, x1: 88, z0: 140, z1: 170 },
+  { id: 'library', name: 'Old School Library', emoji: '📕', ...rect(SITES.desk.x, SITES.desk.z, 24, 22) },
+  { id: 'sunwatch', name: 'Sunwatch Hill', emoji: '☀️', ...rect(SITES.meridian.x, SITES.meridian.z, 26, 26) },
+  { id: 'waterworks', name: 'The Old Waterworks', emoji: '🚰', ...rect(SITES.sluice.x, SITES.sluice.z - 3, 26, 22) },
   { id: 'archaeology', name: 'Archaeology Centre', emoji: '🏛️', x0: 2, x1: 13, z0: 11, z1: 20 },
   { id: 'canyon', name: 'The Canyon Pass', emoji: '⛰️', x0: -35, x1: 35, z0: 75, z1: 92 },
-  { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: -75, x1: 75, z0: 92, z1: 145 },
+  { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: WORLD_MIN_X, x1: WORLD_MAX_X, z0: 92, z1: WORLD_MAX_Z },
   { id: 'store', name: 'CYBERSQUARE Store', emoji: '🛍️', x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
   { id: 'beach', name: 'Sunset Beach', emoji: '🏖️', ...BEACH },
   { id: 'learning', name: 'Learning Corner', emoji: '📚', x0: -20, x1: 28, z0: -WORLD_HALF, z1: -43 },
@@ -707,11 +790,12 @@ export const PATHS: Rect[] = [
   // the ancient arch bridge across the gorge
   { x0: -3.5, x1: 3.5, z0: 82, z1: 96 },
   // ancient ruins central avenue
-  { x0: -3.5, x1: 3.5, z0: 96, z1: 116 },
+  { x0: -3.5, x1: 3.5, z0: 96, z1: 164 },
   // branch avenue to Hall of Gears
-  { x0: -28, x1: -3.5, z0: 106, z1: 112 },
+  { x0: -35, x1: -3.5, z0: 128, z1: 134 },
   // Sunken Sanctuary courtyard
-  { x0: -16, x1: 16, z0: 116, z1: 136 },
+  { x0: -16, x1: 16, z0: 164, z1: 184 },
+  ...OLD_PATHS,
   // service roads for the waste trucks
   { x0: -20.5, x1: -11.2, z0: -27.3, z1: -25.7 },
   { x0: -42.8, x1: -27.8, z0: -27.3, z1: -25.7 }, // service road to the Eco Waste Hub
@@ -840,7 +924,7 @@ const PROP_RECTS: Rect[] = [
   thin(LEARNING_FORECOURT.x1 - 0.2, LEARNING_FORECOURT.x1 + 0.2, LEARNING_CORNER.z1, LEARNING_FRONT_Z + 0.2),
   // "road closed" barriers
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, -WORLD_HALF + 1.3, -WORLD_HALF + 1.5),
-  thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, WORLD_HALF - 1.5, WORLD_HALF - 1.3),
+  thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, ROAD_SOUTH - 1.5, ROAD_SOUTH - 1.3),
   // the cross roads also end in barriers
   ...ROADS_EW.flatMap((r) => [thin(-WORLD_HALF + 1.3, -WORLD_HALF + 1.5, r.z - ROAD_W / 2, r.z + ROAD_W / 2), thin(WORLD_HALF - 1.5, WORLD_HALF - 1.3, r.z - ROAD_W / 2, r.z + ROAD_W / 2)]),
 ]
@@ -851,7 +935,11 @@ const PROP_RECTS: Rect[] = [
 const SOLID_RECTS: Rect[] = [
   // the rocks of the sea cave on Sunset Beach, and the gear wall in the Hall of Gears
   { x0: 46, x1: 48.5, z0: 20, z1: 27.1 },
-  { x0: -26.4, x1: -17.4, z0: 103.2, z1: 104.2 },
+  { x0: -33.4, x1: -24.4, z0: 125.2, z1: 126.2 },
+  // the Old School Library, the lost village and the foot of the Great Temple
+  ...LIBRARY_WALLS,
+  ...VILLAGE_HOUSES.flatMap(houseWalls),
+  rect(TEMPLE[0], TEMPLE[1], TEMPLE_BASE, TEMPLE_BASE * 0.7),
   // the north and west walls of the Archaeology Centre
   { x0: ARCHAEOLOGY.x0, x1: ARCHAEOLOGY.x1, z0: ARCHAEOLOGY.z0 - 0.1, z1: ARCHAEOLOGY.z0 + 0.95 },
   { x0: ARCHAEOLOGY.x0 - 0.1, x1: ARCHAEOLOGY.x0 + 0.95, z0: ARCHAEOLOGY.z0, z1: ARCHAEOLOGY.z1 },
@@ -908,17 +996,24 @@ export const OBSTACLE_CIRCLES: Circle[] = [
   { x: 4.3, z: 82.2, r: 0.4 },
   { x: -4.3, z: 96, r: 0.4 },
   { x: 4.3, z: 96, r: 0.4 },
-  { x: 42, z: -39, r: 1 },
+  // the Sentinel Stone
+  { x: SITES.sentinel.x, z: SITES.sentinel.z, r: 1 },
+  // the town fountain, the standing stones, the stone heads, the obelisks and the waterworks arches
+  { x: FOUNTAIN[0], z: FOUNTAIN[1], r: 1.5 },
+  ...SUNWATCH_STONES.map(([x, z]) => ({ x, z, r: 0.55 })),
+  ...STONE_HEADS.map(([x, z, s]) => ({ x, z, r: 1.5 * s })),
+  ...OBELISKS.map(([x, z]) => ({ x, z, r: 0.7 })),
+  ...[-6, -2, 2, 6].map((dx) => ({ x: WATERWORKS[0] + dx, z: WATERWORKS[1], r: 0.55 })),
   // Hall of Gears columns
-  { x: -27.5, z: 104.5, r: 0.55 },
-  { x: -27.5, z: 113.5, r: 0.55 },
-  { x: -16.5, z: 104.5, r: 0.55 },
-  { x: -16.5, z: 113.5, r: 0.55 },
+  { x: -34.5, z: 126.5, r: 0.55 },
+  { x: -34.5, z: 135.5, r: 0.55 },
+  { x: -23.5, z: 126.5, r: 0.55 },
+  { x: -23.5, z: 135.5, r: 0.55 },
   // the stone colonnade along the valley avenue, and the ring of columns round the spring
-  ...[-8, -5, 5, 8].flatMap((x) => [100, 108, 116].map((z) => ({ x, z, r: 0.55 }))),
-  ...[0, 1, 2, 3, 4, 5].map((i) => ({ x: Math.cos((i / 6) * Math.PI * 2) * 7.5, z: 126 + Math.sin((i / 6) * Math.PI * 2) * 6.5, r: 0.65 })),
+  ...[-8, -5, 5, 8].flatMap((x) => COLONNADE_ZS.map((z) => ({ x, z, r: 0.55 }))),
+  ...[0, 1, 2, 3, 4, 5].map((i) => ({ x: Math.cos((i / 6) * Math.PI * 2) * 7.5, z: 174 + Math.sin((i / 6) * Math.PI * 2) * 6.5, r: 0.65 })),
   // Solarium Core pedestal
-  { x: 0, z: 126, r: 1.4 },
+  { x: 0, z: 174, r: 1.4 },
 ]
 
 /** True if a circle of radius r at (x,z) hits anything solid. If fromX,fromZ are given, stepping away from overlapping obstacles is allowed */
@@ -1072,10 +1167,10 @@ const SLABS: Slab[] = [
   slab(-45, -29, -WORLD_HALF - 1, WORLD_HALF + 1, 0.04), // Maple Street lawn
   ...PATHS.filter((p) => p.z0 < 82).map((p) => ({ ...p, top: 0.085 })),
   // the main road, its pavements, lane marks and zebra crossing
-  slab(ROAD_X - ROAD_HALF, ROAD_X + ROAD_HALF, -WORLD_HALF - 1, WORLD_HALF + 1, 0.1),
-  slab(ROAD_X - ROAD_HALF - WALK_W, ROAD_X - ROAD_HALF, -WORLD_HALF - 1, WORLD_HALF + 1, 0.16),
-  slab(ROAD_X + ROAD_HALF, ROAD_X + ROAD_HALF + WALK_W, -WORLD_HALF - 1, WORLD_HALF + 1, 0.16),
-  slab(ROAD_X - 0.09, ROAD_X + 0.09, -WORLD_HALF - 1, WORLD_HALF + 1, 0.125),
+  slab(ROAD_X - ROAD_HALF, ROAD_X + ROAD_HALF, -WORLD_HALF - 1, ROAD_SOUTH, 0.1),
+  slab(ROAD_X - ROAD_HALF - WALK_W, ROAD_X - ROAD_HALF, -WORLD_HALF - 1, ROAD_SOUTH, 0.16),
+  slab(ROAD_X + ROAD_HALF, ROAD_X + ROAD_HALF + WALK_W, -WORLD_HALF - 1, ROAD_SOUTH, 0.16),
+  slab(ROAD_X - 0.09, ROAD_X + 0.09, -WORLD_HALF - 1, ROAD_SOUTH, 0.125),
   slab(ROAD_X - 5, ROAD_X + 5, -1.3, 1.3, 0.13),
   // the cross roads, their pavements and the junctions
   ...ROADS_EW.flatMap((r) => [
@@ -1093,11 +1188,11 @@ const SLABS: Slab[] = [
   { ...LEARNING_FORECOURT, top: 0.1 },
   { ...ARCHAEOLOGY, top: 0.14 },
   // the valley: gorge approaches, avenue, the Hall of Gears and the Sanctuary terraces
-  slab(-3.5, 3.5, 96, 116, 0.085),
-  slab(-29, -15, 103, 115, 0.3),
-  slab(-12, 12, 116, 136, 0.16),
-  slab(-9, 9, 118.5, 133.5, 0.29),
-  slab(-6, 6, 121, 131, 0.43),
+  slab(-3.5, 3.5, 96, 164, 0.085),
+  slab(-36, -22, 125, 137, 0.3),
+  slab(-12, 12, 164, 184, 0.16),
+  slab(-9, 9, 166.5, 181.5, 0.29),
+  slab(-6, 6, 169, 179, 0.43),
 ]
 
 /** round floors under the puzzle machines and the parking pads of the vehicle stands */

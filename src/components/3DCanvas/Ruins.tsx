@@ -3,10 +3,9 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Block, Sign3D } from './primitives'
 import { useStory, valleyOpen } from '../../state/story'
-import { useMode } from '../../state/mode'
-import { SITES, storySite, type PuzzleKey } from '../../state/storySites'
-import { groundY } from '../../state/world'
-import { focus } from '../../state/sceneRegistry'
+import { SITES, type PuzzleKey } from '../../state/storySites'
+import { COLONNADE_ZS, WORLD_HALF, WORLD_MAX_Z } from '../../state/world'
+import { Pillar, RuinWall } from './ruinKit'
 
 /**
  * The story's places: the puzzle props around town, and south of Whispering Woods the Canyon Pass, the arch
@@ -15,6 +14,10 @@ import { focus } from '../../state/sceneRegistry'
  */
 
 type V3 = [number, number, number]
+
+/** each half of the gorge, from the bridge out to the edge of the map */
+const GORGE_W = WORLD_HALF - 3.5
+const GORGE_MID = 3.5 + GORGE_W / 2
 
 /** has this puzzle been solved? (true for good once its chapter is finished) */
 const useSolved = (key: PuzzleKey) => useStory((s) => s.puzzles[key])
@@ -36,36 +39,34 @@ function Glow({ color, on, strength = 0.8 }: { color: string; on: boolean; stren
   return <meshStandardMaterial color={on ? color : '#57534e'} emissive={on ? color : '#000000'} emissiveIntensity={on ? strength : 0} roughness={0.35} metalness={0.3} />
 }
 
-/** A soft pillar of light over the puzzle the story is waiting for, so players can find it from far away */
-function Beacon() {
-  const ref = useRef<THREE.Group>(null)
-  useFrame(({ clock }) => {
-    const g = ref.current
-    if (!g) return
-    const site = storySite.beacon
-    g.visible = !!site && !focus.active
-    if (!site) return
-    g.position.set(site.x, groundY(site.x, site.z), site.z)
-    g.children[1].position.y = 4.2 + Math.sin(clock.elapsedTime * 2.5) * 0.25
-    g.children[1].rotation.y = clock.elapsedTime * 1.6
-  })
-  return (
-    <group ref={ref} visible={false}>
-      <mesh position={[0, 7, 0]}>
-        <cylinderGeometry args={[0.18, 0.45, 14, 12, 1, true]} />
-        <meshBasicMaterial color="#fde047" transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
-      </mesh>
-      <mesh position={[0, 4.2, 0]}>
-        <octahedronGeometry args={[0.28, 0]} />
-        <meshBasicMaterial color="#facc15" />
-      </mesh>
-    </group>
-  )
-}
-
 /* ------------------------------------------------------------------ */
 /* Chapter 1: the desk under the old library floorboards               */
 /* ------------------------------------------------------------------ */
+
+/** what is left of the school's first library: two crumbling walls, empty shelves and fallen books */
+function OldLibrary() {
+  return (
+    <group>
+      <RuinWall position={[0, 0, -4]} width={12} height={2.5} seed={71} />
+      <RuinWall position={[-6, 0, -1.2]} width={6.4} height={2.1} seed={72} turn={Math.PI / 2} />
+      {[-3.6, -0.4, 2.9].map((x, i) => (
+        <group key={x} position={[x, 0, -3.35]} rotation={[0, 0, i === 2 ? 0.09 : 0]}>
+          <Block position={[0, 0.9, 0]} size={[2.2, 1.8, 0.35]} color="#6b4423" tex="wood" texScale={1.5} />
+          {[0.45, 0.95, 1.45].map((y, row) =>
+            Array.from({ length: 7 - ((i + row) % 3) }, (_, k) => (
+              <Block key={`${y}${k}`} position={[-0.85 + k * 0.24, y + 0.14, 0.2]} size={[0.16, 0.3 + ((k + row) % 3) * 0.05, 0.1]} color={['#7f1d1d', '#1e3a8a', '#14532d', '#78350f'][(k + row + i) % 4]} cast={false} />
+            )),
+          )}
+        </group>
+      ))}
+      {[[-4.2, 1.6, 0.4], [-3.4, 2.1, 1.9], [2.9, -1.8, 0.9], [3.6, -1.2, 2.6]].map(([x, z, turn], i) => (
+        <Block key={i} position={[x, 0.08, z]} size={[0.46, 0.12, 0.34]} color={i % 2 ? '#7f1d1d' : '#1e3a8a'} rotation={[0, turn, 0]} />
+      ))}
+      <Pillar position={[5.6, 0, -3.9]} height={3} radius={0.34} broken />
+      <Sign3D text="📕 Old School Library" position={[0, 3.2, -3.8]} width={3.4} height={0.5} bg="#431407" border="#fdba74" />
+    </group>
+  )
+}
 
 function SecretDesk() {
   const solved = useSolved('desk')
@@ -82,6 +83,7 @@ function SecretDesk() {
   })
   return (
     <group position={at('desk')}>
+      <OldLibrary />
       {/* the old floorboards */}
       {[-1.68, -1.26, -0.84, -0.42, 0, 0.42, 0.84, 1.26, 1.68].map((x, i) => (
         <Block key={x} position={[x, 0.03, 0]} size={[0.39, 0.06, 2]} color={i % 2 ? '#7c4a21' : '#8b5a2b'} cast={false} />
@@ -195,7 +197,7 @@ function Sluice() {
     })
   })
   return (
-    <group position={[24.5, 0, -26]}>
+    <group position={[SITES.sluice.x - 7, 0, SITES.sluice.z - 3]}>
       {/* weir wall and the sliding gate */}
       <Block position={[0, 0.5, -0.75]} size={[1.1, 1, 0.35]} color="#64748b" tex="paving" texScale={1.5} />
       <Block position={[0, 0.5, 0.75]} size={[1.1, 1, 0.35]} color="#64748b" tex="paving" texScale={1.5} />
@@ -293,7 +295,7 @@ function Cliffs() {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
     const out: { p: V3; s: V3; r: number; c: string }[] = []
     for (const side of [-1, 1]) {
-      for (let x = 9; x < 80; x += 2.4) {
+      for (let x = 9; x < WORLD_HALF; x += 2.4) {
         for (const [z, tall] of [[84.1, 1.4], [90.4, 3.4]] as [number, number][]) {
           const h = tall * (0.6 + rnd() * 0.9) * Math.min(1, (x - 6) / 14)
           out.push({ p: [side * (x + rnd()), h * 0.45, z + rnd() * 0.5], s: [1.3 + rnd() * 0.6, h, 0.9 + rnd() * 0.4], r: rnd() * 3, c: ['#57534e', '#6b625a', '#4b4540'][Math.floor(rnd() * 3)] })
@@ -332,7 +334,7 @@ function Mist() {
   useFrame(({ clock }) => {
     ref.current?.children.forEach((m, i) => {
       const side = i % 2 ? 1 : -1
-      m.position.x = side * (6 + ((clock.elapsedTime * 0.6 + i * 7.3) % 66))
+      m.position.x = side * (6 + ((clock.elapsedTime * 0.6 + i * 7.3) % (WORLD_HALF - 14)))
       m.position.y = 0.55 + Math.sin(clock.elapsedTime * 0.7 + i) * 0.2
     })
   })
@@ -350,8 +352,7 @@ function Mist() {
 
 /** The arch bridge waits raised on its far hinge, and lowers once the Monolith is solved */
 function ArchBridge() {
-  const mode = useMode((s) => s.mode)
-  const down = useStory((s) => valleyOpen(s, mode))
+  const down = useStory(valleyOpen)
   const deck = useRef<THREE.Group>(null)
   const flames = useRef<(THREE.Mesh | null)[]>([])
   useGlide(down, 0.24, (k, t) => {
@@ -471,7 +472,7 @@ function Colonnade() {
   return (
     <group>
       {[-8, -5, 5, 8].map((x, i) =>
-        [100, 108, 116].map((z, j) => (
+        COLONNADE_ZS.map((z, j) => (
           // a few columns have crumbled over the centuries
           <Column key={`${x}-${z}`} p={[x, 0, z]} height={(i + j) % 4 === 1 ? 2.3 : 4.4} radius={0.45} color="#a8a29e" moss={(i + j) % 2 === 0} />
         )),
@@ -529,7 +530,7 @@ function HallOfGears() {
     }
   })
   return (
-    <group position={[-22, 0, 109]}>
+    <group position={[-29, 0, 131]}>
       <Block position={[0, 0.15, 0]} size={[14, 0.3, 12]} color="#78716c" tex="paving" texScale={2} />
       {[-5.5, 5.5].map((x) =>
         [-4.5, 4.5].map((z) => <Column key={`${x}-${z}`} p={[x, 0.3, z]} height={z < 0 ? 4.5 : 1.8} radius={0.45} color="#94a3b8" moss={x < 0} />),
@@ -619,11 +620,11 @@ function ValleyBloom({ on }: { on: boolean }) {
     let seed = 311
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
     const out: { x: number; z: number; s: number; c: string }[] = []
-    while (out.length < 320) {
-      const x = (rnd() - 0.5) * 150
-      const z = 98 + rnd() * 44
-      if (Math.abs(x) < 17 && z > 114) continue // the courtyard
-      if (Math.abs(x) < 4.5 || (x > -30 && x < -3 && z > 102 && z < 116)) continue // avenue and hall
+    while (out.length < 700) {
+      const x = (rnd() - 0.5) * (WORLD_HALF * 2 - 8)
+      const z = 98 + rnd() * (WORLD_MAX_Z - 104)
+      if (Math.abs(x) < 17 && z > 162 && z < 186) continue // the courtyard
+      if ((Math.abs(x) < 4.5 && z < 164) || (x > -37 && x < -3 && z > 124 && z < 138)) continue // avenue and hall
       out.push({ x, z, s: 0.6 + rnd() * 0.8, c: BLOOM_COLORS[Math.floor(rnd() * BLOOM_COLORS.length)] })
     }
     return out
@@ -644,7 +645,7 @@ function ValleyBloom({ on }: { on: boolean }) {
       im.visible = k > 0.01
       spots.forEach((f, i) => {
         // the bloom spreads outwards from the Solarium
-        const s = Math.max(0.001, THREE.MathUtils.clamp(k * 2.4 - Math.hypot(f.x, f.z - 126) / 60, 0, 1) * f.s)
+        const s = Math.max(0.001, THREE.MathUtils.clamp(k * 2.4 - Math.hypot(f.x, f.z - SITES.solarium.z) / 120, 0, 1) * f.s)
         m.makeScale(s, s, s)
         m.setPosition(f.x, 0.22, f.z)
         im.setMatrixAt(i, m)
@@ -694,7 +695,7 @@ function Sanctuary() {
     }
   })
   return (
-    <group position={[0, 0, 126]}>
+    <group position={[0, 0, SITES.solarium.z]}>
       {/* concentric stone terraces */}
       <Block position={[0, 0.08, 0]} size={[24, 0.16, 20]} color="#78716c" tex="paving" texScale={3} />
       <Block position={[0, 0.22, 0]} size={[18, 0.14, 15]} color="#a8a29e" tex="paving" texScale={2.5} />
@@ -740,8 +741,6 @@ export function Ruins() {
   const awake = useSolved('solarium')
   return (
     <group>
-      <Beacon />
-
       {/* in town */}
       <SecretDesk />
       <Sentinel />
@@ -749,11 +748,11 @@ export function Ruins() {
       <SeaCave />
 
       {/* the gorge: rocky banks around deep water, with cliffs and drifting mist */}
-      {[-41.75, 41.75].map((x) => (
+      {[-GORGE_MID, GORGE_MID].map((x) => (
         <group key={x} position={[x, 0, 87.25]}>
-          <Block position={[0, 0.03, 0]} size={[76.5, 0.06, 5.6]} color="#0c4a6e" cast={false} />
-          <Block position={[0, 0.42, -3.35]} size={[76.5, 0.84, 1.1]} color="#57534e" tex="paving" texScale={1.5} />
-          <Block position={[0, 0.42, 3.35]} size={[76.5, 0.84, 1.1]} color="#57534e" tex="paving" texScale={1.5} />
+          <Block position={[0, 0.03, 0]} size={[GORGE_W, 0.06, 5.6]} color="#0c4a6e" cast={false} />
+          <Block position={[0, 0.42, -3.35]} size={[GORGE_W, 0.84, 1.1]} color="#57534e" tex="paving" texScale={1.5} />
+          <Block position={[0, 0.42, 3.35]} size={[GORGE_W, 0.84, 1.1]} color="#57534e" tex="paving" texScale={1.5} />
         </group>
       ))}
       {/* the chasm continues under the bridge */}

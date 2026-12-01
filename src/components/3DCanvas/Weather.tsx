@@ -219,44 +219,97 @@ export function WindLeaves() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Clouds: invisible from the camera, but their shadows sweep the land  */
+/* Clouds: unseen overhead, but their soft shadows drift over the land  */
 /* ------------------------------------------------------------------ */
+
+/** how wide an area the patches are spread over, centred on the player */
+const CLOUD_SPAN = 170
+
+/**
+ * The shade of one cloud: many faint round puffs piled unevenly, so it has a ragged, blurry shape with no edge
+ * anywhere. White on black, used as how see-through each point of the shadow is.
+ */
+function cloudShade(seed: number) {
+  const r = seeded(seed)
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, 256, 256)
+  g.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < 38; i++) {
+    const a = r() * Math.PI * 2
+    const out = Math.sqrt(r())
+    // stretched sideways, with small wisps further out than the big puffs
+    const x = 128 + Math.cos(a) * out * 76
+    const y = 128 + Math.sin(a) * out * 46
+    const size = 18 + (1 - out) * 30 + r() * 14
+    const puff = g.createRadialGradient(x, y, 0, x, y, size)
+    const a0 = 0.1 + r() * 0.12
+    puff.addColorStop(0, `rgba(255,255,255,${a0})`)
+    puff.addColorStop(0.55, `rgba(255,255,255,${a0 * 0.45})`)
+    puff.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = puff
+    g.fillRect(x - size, y - size, size * 2, size * 2)
+  }
+  return new THREE.CanvasTexture(c)
+}
+
+/** keeps a number within half a span either side of zero */
+const wrap = (v: number, span: number) => ((((v + span / 2) % span) + span) % span) - span / 2
 
 export function CloudShadows() {
   const { clouds, shadows } = usePreset()
   const group = useRef<THREE.Group>(null)
+  const daylight = useRef(1)
+  const shades = useMemo(() => [11, 23, 37, 51].map(cloudShade), [])
   const list = useMemo(() => {
     const r = seeded(7)
-    return Array.from({ length: clouds }, () => ({ x: (r() - 0.5) * 160, z: (r() - 0.5) * 160, s: 0.8 + r() * 1.4, parts: Array.from({ length: 4 }, () => [(r() - 0.5) * 6, r() * 1.2, (r() - 0.5) * 4, 2 + r() * 3] as const) }))
+    // one patch to each square of a loose grid, then nudged about, so they are scattered and never bunch together
+    const cols = Math.max(1, Math.ceil(Math.sqrt(clouds)))
+    const cell = CLOUD_SPAN / cols
+    return Array.from({ length: clouds }, (_, i) => {
+      const w = 22 + r() * 22
+      return {
+        x: ((i % cols) + 0.5 + (r() - 0.5) * 0.75) * cell,
+        z: (Math.floor(i / cols) + 0.5 + (r() - 0.5) * 0.75) * cell,
+        w,
+        d: w * (0.65 + r() * 0.3),
+        turn: r() * Math.PI,
+        dark: 0.34 + r() * 0.14,
+        shade: i % 4,
+      }
+    })
   }, [clouds])
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), [])
   useFrame((_, rawDt) => {
     const g = group.current
     if (!g) return
     const dt = Math.min(rawDt, 0.05)
-    const sp = 0.6 + env.wind * 3.5
+    const sp = 0.6 + env.wind * 2.2
+    // no moving shade at night, and little under an overcast, rainy sky
+    const want = isNight(useGame.getState().clock) ? 0 : 1 - env.rain * 0.7
+    daylight.current += (want - daylight.current) * Math.min(1, dt * 0.6)
     g.children.forEach((c, i) => {
       const cl = list[i]
       cl.x += Math.cos(env.windDir) * sp * dt
       cl.z += Math.sin(env.windDir) * sp * dt
-      if (cl.x > 70) cl.x -= 140
-      if (cl.x < -70) cl.x += 140
-      if (cl.z > 70) cl.z -= 140
-      if (cl.z < -70) cl.z += 140
-      c.position.set(cl.x, 16, cl.z)
+      const dx = wrap(cl.x - player.x, CLOUD_SPAN)
+      const dz = wrap(cl.z - player.z, CLOUD_SPAN)
+      c.position.set(player.x + dx, 0.2 + i * 0.001, player.z + dz)
+      // fades away far from you, so a patch is never seen jumping to the other side
+      const edge = THREE.MathUtils.clamp((CLOUD_SPAN / 2 - Math.max(Math.abs(dx), Math.abs(dz))) / 18, 0, 1)
+      const material = (c as THREE.Mesh).material as THREE.MeshBasicMaterial
+      material.opacity = cl.dark * daylight.current * edge
     })
   })
   if (!clouds || !shadows) return null
   return (
     <group ref={group}>
       {list.map((cl, i) => (
-        <group key={i} scale={cl.s}>
-          {cl.parts.map(([x, y, z, w], k) => (
-            <mesh key={k} position={[x, y, z]} castShadow material={mat}>
-              <boxGeometry args={[w * 1.4, 1, w]} />
-            </mesh>
-          ))}
-        </group>
+        <mesh key={i} rotation={[-Math.PI / 2, 0, cl.turn]} scale={[cl.w, cl.d, 1]} renderOrder={1}>
+          <planeGeometry />
+          <meshBasicMaterial color="#0b2440" alphaMap={shades[cl.shade]} transparent opacity={0} depthWrite={false} fog={false} />
+        </mesh>
       ))}
     </group>
   )

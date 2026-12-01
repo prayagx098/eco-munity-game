@@ -7,6 +7,7 @@ import { distToPlayer } from '../../state/sceneRegistry'
 import { preset } from '../../state/settings'
 import { useSway } from './Nature'
 import { getTexture, type TexName } from './textures'
+import { drawRich, richWidth } from '../../icons'
 
 export type V3 = [number, number, number]
 
@@ -245,11 +246,11 @@ export function Sign3D({
     let size = H * 0.56
     let lines = [text]
     g.font = font(size)
-    while (g.measureText(text).width > maxW && size > H * 0.4) {
+    while (richWidth(g, text, size) > maxW && size > H * 0.4) {
       size -= 2
       g.font = font(size)
     }
-    if (g.measureText(text).width > maxW) {
+    if (richWidth(g, text, size) > maxW) {
       const words = text.split(' ')
       if (words.length > 1) {
         let best = Infinity
@@ -257,7 +258,7 @@ export function Sign3D({
           const l1 = words.slice(0, i).join(' ')
           const l2 = words.slice(i).join(' ')
           g.font = font(H * 0.36)
-          const m = Math.max(g.measureText(l1).width, g.measureText(l2).width)
+          const m = Math.max(richWidth(g, l1, H * 0.36), richWidth(g, l2, H * 0.36))
           if (m < best) {
             best = m
             lines = [l1, l2]
@@ -266,18 +267,28 @@ export function Sign3D({
         size = H * 0.36
       }
       g.font = font(size)
-      while (lines.some((l) => g.measureText(l).width > maxW) && size > 10) {
+      while (lines.some((l) => richWidth(g, l, size) > maxW) && size > 10) {
         size -= 2
         g.font = font(size)
       }
     }
-    g.fillStyle = fg
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    lines.forEach((l, i) => g.fillText(l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * size * 1.08 + size * 0.04))
+    // the empty sign is kept, so the words can be painted again once an icon has loaded
+    const blank = g.getImageData(0, 0, W, H)
     const t = new THREE.CanvasTexture(c)
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
+    const paint = () => {
+      g.putImageData(blank, 0, 0)
+      g.fillStyle = fg
+      g.font = font(size)
+      lines.forEach((l, i) =>
+        drawRich(g, l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * size * 1.08 + size * 0.04, size, () => {
+          paint()
+          t.needsUpdate = true
+        }),
+      )
+    }
+    paint()
     return t
   }, [text, width, height, bg, fg, border])
   return (

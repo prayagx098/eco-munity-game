@@ -5,8 +5,10 @@ import type { Group } from 'three'
 import { useGame } from '../../state/gameStore'
 import { ball, ballNet, emitBurst, player, remotePlayers } from '../../state/sceneRegistry'
 import { bridge } from '../../state/netBridge'
-import { FOOTBALL_SPOT, GOALS, SCHOOL_BUILDING, SCHOOL_E, SCHOOL_FIELD, SCHOOL_GATE, SCHOOL_INNER, SCHOOL_S, SCHOOL_W, SCHOOL_WALLS, collides, type Rect } from '../../state/world'
+import { FOOTBALL_SPOT, GOALS, SCHOOL_BUILDING, SCHOOL_E, SCHOOL_FIELD, SCHOOL_GATE, SCHOOL_INNER, SCHOOL_S, SCHOOL_W, SCHOOL_WALLS, collides, surfaceY, type Rect } from '../../state/world'
 import { Block, Label, Near, Sign3D, sharedMaterials } from './primitives'
+import { Many, type Instance } from './ruinKit'
+import { ballTextures, netTexture } from './footballTextures'
 
 const BRICK = '#f3d9a4'
 const ROOF = '#2563eb'
@@ -52,51 +54,202 @@ function Pitch() {
   )
 }
 
+const BALL_R = 0.26
+const GOAL_H = 1.6
+const POST_R = 0.07
+/** how far the goal frames stand from the ends of the pitch */
+const GOAL_INSET = 0.6
+const GOAL_POSTS = [SCHOOL_FIELD.z0 + GOAL_INSET, SCHOOL_FIELD.z1 - GOAL_INSET].flatMap((z) => [GOALS[0].x0, GOALS[0].x1].map((x) => ({ x, z })))
+
+/** one round length of goal frame between two points */
+function Bar({ from, to, r = POST_R }: { from: [number, number, number]; to: [number, number, number]; r?: number }) {
+  const { mid, quat, len } = useMemo(() => {
+    const a = new THREE.Vector3(...from)
+    const b = new THREE.Vector3(...to)
+    const along = b.clone().sub(a)
+    return { mid: a.add(b).multiplyScalar(0.5), quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.clone().normalize()), len: along.length() }
+  }, [from, to])
+  return (
+    <mesh position={mid} quaternion={quat} castShadow>
+      <cylinderGeometry args={[r, r, len, 14]} />
+      <meshStandardMaterial color="#f8fafc" roughness={0.35} metalness={0.15} />
+    </mesh>
+  )
+}
+
+/** a flat piece of netting through four corners, with squares of the same size on every piece */
+function Netting({ corners, w, h }: { corners: [number, number, number][]; w: number; h: number }) {
+  const geometry = useMemo(() => {
+    const geo = new THREE.BufferGeometry()
+    const [a, b, c, d] = corners
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2))
+    geo.computeVertexNormals()
+    return geo
+  }, [corners])
+  const map = useMemo(() => netTexture(w, h), [w, h])
+  return (
+    <mesh geometry={geometry}>
+      <meshBasicMaterial map={map} transparent opacity={0.8} alphaTest={0.05} side={THREE.DoubleSide} depthWrite={false} />
+    </mesh>
+  )
+}
+
+/** a goal with round posts, a net that slopes down to the ground behind, and netted sides */
 function Goal({ z, dir }: { z: number; dir: 1 | -1 }) {
   const g = GOALS[0]
-  const w = g.x1 - g.x0
+  const half = (g.x1 - g.x0) / 2
   const cx = (g.x0 + g.x1) / 2
-  const depth = 0.8
+  const H = GOAL_H
+  const top = dir * 0.4
+  const foot = dir * 0.95
   return (
-    <group position={[cx, 0, z]}>
-      {[-w / 2, w / 2].map((x) => (
-        <Block key={x} position={[x, 0.8, 0]} size={[0.1, 1.6, 0.1]} color="#f8fafc" />
+    <group position={[cx, 0.07, z]}>
+      {[-half, half].map((x) => (
+        <group key={x}>
+          <Bar from={[x, 0, 0]} to={[x, H, 0]} />
+          <Bar from={[x, H, 0]} to={[x, H, top]} r={0.035} />
+          <Bar from={[x, H, top]} to={[x, 0.04, foot]} r={0.035} />
+          <Bar from={[x, 0.04, 0]} to={[x, 0.04, foot]} r={0.035} />
+          <mesh position={[x, H, 0]}>
+            <sphereGeometry args={[POST_R, 14, 10]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.35} metalness={0.15} />
+          </mesh>
+          <Netting corners={[[x, 0.04, 0], [x, 0.04, foot], [x, H, top], [x, H, 0]]} w={0.9} h={H} />
+        </group>
       ))}
-      <Block position={[0, 1.6, 0]} size={[w + 0.1, 0.1, 0.1]} color="#f8fafc" />
-      {[-w / 2, w / 2].map((x) => (
-        <Block key={`b${x}`} position={[x, 0.8, dir * depth]} size={[0.05, 1.6, 0.05]} color="#e2e8f0" cast={false} />
-      ))}
-      {/* net */}
-      <mesh position={[0, 0.8, dir * depth]}>
-        <planeGeometry args={[w, 1.6]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.22} side={THREE.DoubleSide} />
+      <Bar from={[-half, H, 0]} to={[half, H, 0]} />
+      <Bar from={[-half, H, top]} to={[half, H, top]} r={0.035} />
+      <Bar from={[-half, 0.04, foot]} to={[half, 0.04, foot]} r={0.035} />
+      <Netting corners={[[-half, H, 0], [half, H, 0], [half, H, top], [-half, H, top]]} w={half * 2} h={0.4} />
+      <Netting corners={[[-half, H, top], [half, H, top], [half, 0.04, foot], [-half, 0.04, foot]]} w={half * 2} h={1.7} />
+    </group>
+  )
+}
+
+const ROWS = 4
+const ROW_RISE = 0.42
+const BACK_T = 0.32
+/** height of the floor of row i, counted from the pitch side */
+const rowTop = (i: number) => 0.32 + i * ROW_RISE
+const BACK_H = rowTop(ROWS - 1) + 0.95
+const SEAT_COLORS = ['#ef4444', '#f8fafc', '#2563eb', '#facc15']
+
+/** the side wall that closes each end of a stand: low beside the pitch, rising in one clean slope to the back wall */
+function Cheek({ width, face, z }: { width: number; face: 1 | -1; z: number }) {
+  const { geometry, slope, tilt } = useMemo(() => {
+    const front = (face * width) / 2
+    const back = -front
+    const low = rowTop(0) + 0.55
+    const shape = new THREE.Shape()
+    shape.moveTo(front, 0)
+    shape.lineTo(front, low)
+    shape.lineTo(back, BACK_H)
+    shape.lineTo(back, 0)
+    shape.closePath()
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false }).translate(0, 0, -0.15)
+    return { geometry, slope: Math.hypot(width, BACK_H - low), tilt: Math.atan2((BACK_H - low) * -face, width) }
+  }, [width, face])
+  return (
+    <group position={[0, 0, z]}>
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial color={BRICK} roughness={0.9} />
       </mesh>
-      {[-w / 2, w / 2].map((x) => (
-        <mesh key={`s${x}`} position={[x, 0.8, (dir * depth) / 2]} rotation={[0, Math.PI / 2, 0]}>
-          <planeGeometry args={[depth, 1.6]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.18} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-      <mesh position={[0, 1.6, (dir * depth) / 2]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[w, depth]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.18} side={THREE.DoubleSide} />
+      {/* a stone coping that follows the slope */}
+      <mesh position={[0, (rowTop(0) + 0.55 + BACK_H) / 2 + 0.05, 0]} rotation={[0, 0, tilt]} castShadow>
+        <boxGeometry args={[slope + 0.06, 0.12, 0.44]} />
+        <meshStandardMaterial color="#e7e5e4" roughness={0.8} />
       </mesh>
     </group>
   )
 }
 
-/** Stepped spectator stand with coloured seats; `face` is the side the seats look towards (+1 = east) */
+/**
+ * A spectator gallery: rows of seats with two aisles of steps, a back wall and sloping end walls.
+ * `face` is the side the seats look towards (+1 = east): the lowest row is on that side.
+ */
 function Stand({ rect, face }: { rect: Rect; face: 1 | -1 }) {
   const [cx, cz, w, d] = mid(rect)
-  const seat = ['#ef4444', '#3b82f6', '#facc15']
+  const rowW = (w - BACK_T) / ROWS
+  /** the middle of row i, across the stand */
+  const rowX = (i: number) => face * (w / 2 - rowW * (i + 0.5))
+  const length = d - 0.3
+  const aisles = useMemo(() => [-d / 4, d / 4], [d])
+  const parts = useMemo(() => {
+    const seats: Instance[] = []
+    const backs: Instance[] = []
+    const steps: Instance[] = []
+    const count = Math.floor((length - 0.5) / 0.62)
+    const first = -((count - 1) * 0.62) / 2
+    for (let i = 0; i < ROWS; i++) {
+      const x = face * (w / 2 - rowW * (i + 0.5))
+      for (let k = 0; k < count; k++) {
+        const z = first + k * 0.62
+        if (aisles.some((a) => Math.abs(z - a) < 0.72)) continue
+        seats.push({ p: [x - face * 0.05, rowTop(i) + 0.17, z], s: [rowW * 0.55, 0.1, 0.48], c: SEAT_COLORS[i] })
+        backs.push({ p: [x - face * rowW * 0.33, rowTop(i) + 0.38, z], s: [0.09, 0.4, 0.48], r: [0, 0, face * 0.14], c: SEAT_COLORS[i] })
+      }
+      // two small steps up each aisle for every row
+      for (const a of aisles) {
+        steps.push({ p: [x + face * rowW * 0.22, rowTop(i) - ROW_RISE / 4, a], s: [rowW * 0.5, ROW_RISE / 2 + 0.02, 1.05], c: '#f1f5f9' })
+        steps.push({ p: [x + face * rowW * 0.45, rowTop(i) + 0.012, a], s: [0.07, 0.03, 1.05], c: '#f59e0b' })
+      }
+    }
+    return { seats, backs, steps }
+  }, [aisles, face, length, rowW, w])
+
   return (
     <group position={[cx, 0, cz]}>
-      {[0, 1, 2].map((i) => (
+      {Array.from({ length: ROWS }, (_, i) => (
         <group key={i}>
-          <Block position={[face * (i - 1) * (w / 3), 0.4 + i * 0.5, 0]} size={[w / 3, 0.8 + i * 1.0, d]} color="#cbd5e1" tex="brick" texScale={1.4} />
-          <Block position={[face * (i - 1) * (w / 3), 0.85 + i * 1.0, 0]} size={[w / 3 - 0.1, 0.12, d - 0.4]} color={seat[i]} cast={false} />
+          <Block position={[rowX(i), rowTop(i) / 2, 0]} size={[rowW, rowTop(i), length]} color={i % 2 ? '#cbd5e1' : '#d6dde6'} />
+          {/* the pale front edge of each row */}
+          <Block position={[rowX(i) + face * (rowW / 2 - 0.03), rowTop(i) + 0.015, 0]} size={[0.08, 0.04, length]} color="#f8fafc" cast={false} />
         </group>
       ))}
+      <Many items={parts.seats} cast>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial roughness={0.55} />
+      </Many>
+      <Many items={parts.backs} cast>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial roughness={0.55} />
+      </Many>
+      <Many items={parts.steps}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial roughness={0.85} />
+      </Many>
+      {/* back wall with a coping and evenly spaced piers */}
+      <Block position={[-face * (w / 2 - BACK_T / 2), BACK_H / 2, 0]} size={[BACK_T, BACK_H, length]} color={BRICK} tex="brick" texScale={1.4} />
+      <Block position={[-face * (w / 2 - BACK_T / 2), BACK_H + 0.06, 0]} size={[BACK_T + 0.14, 0.12, length]} color="#e7e5e4" />
+      {Array.from({ length: 7 }, (_, i) => (
+        <Block key={i} position={[-face * (w / 2 - 0.04), (BACK_H + 0.1) / 2, -length / 2 + 0.4 + (i * (length - 0.8)) / 6]} size={[0.14, BACK_H + 0.1, 0.4]} color="#e7e5e4" />
+      ))}
+      <Cheek width={w} face={face} z={-d / 2 + 0.15} />
+      <Cheek width={w} face={face} z={d / 2 - 0.15} />
+    </group>
+  )
+}
+
+/** a square tower that turns the corner neatly where a gallery meets the clubhouse */
+function CornerTower({ x, z, size }: { x: number; z: number; size: number }) {
+  const h = BACK_H + 0.75
+  return (
+    <group position={[x, 0, z]}>
+      <Block position={[0, h / 2, 0]} size={[size, h, size]} color={BRICK} tex="brick" texScale={1.4} />
+      <Block position={[0, 0.16, 0]} size={[size + 0.12, 0.32, size + 0.12]} color="#a8a29e" />
+      <Block position={[0, h + 0.1, 0]} size={[size + 0.24, 0.2, size + 0.24]} color="#e7e5e4" />
+      <mesh position={[0, h + 0.78, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+        <coneGeometry args={[(size + 0.2) / Math.SQRT2, 1.16, 4]} />
+        <meshStandardMaterial color="#15803d" roughness={0.75} flatShading />
+      </mesh>
+      <mesh position={[0, h + 1.46, 0]}>
+        <sphereGeometry args={[0.13, 12, 10]} />
+        <meshStandardMaterial color="#f59e0b" metalness={0.8} roughness={0.25} />
+      </mesh>
+      {/* a window on each of the two faces you can see */}
+      <Block position={[0, h * 0.62, size / 2 + 0.02]} size={[0.8, 0.9, 0.06]} material={sharedMaterials.windowGlow} color="" />
+      <Block position={[size / 2 + 0.02, h * 0.62, 0]} size={[0.06, 0.9, 0.8]} material={sharedMaterials.windowGlow} color="" />
     </group>
   )
 }
@@ -106,7 +259,7 @@ function Clubhouse({ rect }: { rect: Rect }) {
   return (
     <group position={[cx, 0, cz]}>
       <Block position={[0, 1.3, 0]} size={[w, 2.6, d]} color={BRICK} tex="brick" texScale={1.6} />
-      <Block position={[0, 2.75, 0]} size={[w + 0.4, 0.3, d + 0.4]} color="#15803d" tex="roof" texScale={2} />
+      <Block position={[0, 2.75, 0]} size={[w, 0.3, d + 0.4]} color="#15803d" tex="roof" texScale={2} />
       {[-5, -1.5, 1.5, 5].map((x) => (
         <Block key={x} position={[x, 1.5, -d / 2 - 0.02]} size={[1.5, 0.9, 0.08]} material={sharedMaterials.windowGlow} color="" />
       ))}
@@ -167,8 +320,16 @@ export function SportsGround() {
   return (
     <group>
       {/* spectator stands on the west and east sides, a clubhouse on the south side */}
-      <Stand rect={SCHOOL_W} face={1} />
-      <Stand rect={SCHOOL_E} face={-1} />
+      {/* each gallery ends where the clubhouse begins; a tower fills the corner */}
+      {[SCHOOL_W, SCHOOL_E].map((side, i) => {
+        const size = side.x1 - side.x0
+        return (
+          <group key={i}>
+            <Stand rect={{ ...side, z1: SCHOOL_S.z0 }} face={i ? -1 : 1} />
+            <CornerTower x={(side.x0 + side.x1) / 2} z={SCHOOL_S.z0 + (SCHOOL_S.z1 - SCHOOL_S.z0) / 2} size={size} />
+          </group>
+        )
+      })}
       <Clubhouse rect={SCHOOL_S} />
       {/* north wall with the single gate */}
       {SCHOOL_WALLS.map(({ x0: a, x1: b }) => (
@@ -232,36 +393,30 @@ export function SportsGround() {
 /* The football                                                          */
 /* ------------------------------------------------------------------ */
 
-function ballTexture() {
-  const c = document.createElement('canvas')
-  c.width = 128
-  c.height = 64
-  const g = c.getContext('2d')!
-  g.fillStyle = '#fafafa'
-  g.fillRect(0, 0, 128, 64)
-  g.fillStyle = '#1f2937'
-  const pts: [number, number][] = [[10, 14], [42, 10], [74, 16], [106, 12], [26, 40], [58, 44], [90, 40], [122, 46], [64, 6], [64, 58]]
-  for (const [x, y] of pts) {
-    g.beginPath()
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 - Math.PI / 2
-      g.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8)
-    }
-    g.closePath()
-    g.fill()
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-
 /** A ball you can dribble by walking into it, or kick hard with E. Score between the posts! */
 export function Football() {
   const g = useRef<Group>(null)
   const spin = useRef<Group>(null)
-  const tex = useMemo(ballTexture, [])
+  const shade = useRef<THREE.Mesh>(null)
+  const tex = useMemo(ballTextures, [])
   const st = useRef({ resetAt: 0, outside: 0, sent: 0 })
-  const R = 0.24
+  const axis = useMemo(() => new THREE.Vector3(), [])
+  const R = BALL_R
+  /** put the ball on top of whatever is under it, roll it the way it is travelling, and keep its shadow below */
+  const draw = (dt: number) => {
+    const b = ball
+    const floor = surfaceY(b.x, b.z)
+    g.current?.position.set(b.x, floor + b.y, b.z)
+    const speed = Math.hypot(b.vx, b.vz)
+    // it turns about the level line at right angles to its path: one full turn for each time round the ball
+    if (spin.current && speed > 0.02) spin.current.rotateOnWorldAxis(axis.set(b.vz / speed, 0, -b.vx / speed), (speed * dt) / R)
+    if (shade.current) {
+      const lift = Math.max(0, b.y - R)
+      shade.current.position.y = -b.y + 0.02
+      shade.current.scale.setScalar(1 / (1 + lift * 0.7))
+      ;(shade.current.material as THREE.MeshBasicMaterial).opacity = 0.32 / (1 + lift * 1.6)
+    }
+  }
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
@@ -278,11 +433,7 @@ export function Football() {
         b.vx = ballNet.vx
         b.vz = ballNet.vz
       }
-      if (g.current) g.current.position.set(b.x, b.y, b.z)
-      if (spin.current) {
-        spin.current.rotation.x += (b.vz * dt) / R
-        spin.current.rotation.z -= (b.vx * dt) / R
-      }
+      draw(dt)
       return
     }
     if (st.current.resetAt && now > st.current.resetAt) {
@@ -350,6 +501,22 @@ export function Football() {
       st.current.outside += dt
       if (st.current.outside > 14) st.current.resetAt = now
     } else st.current.outside = 0
+    // the ball rebounds from the goal posts instead of passing through them
+    for (const post of GOAL_POSTS) {
+      const px = b.x - post.x
+      const pz = b.z - post.z
+      const pd = Math.hypot(px, pz)
+      if (b.y > GOAL_H + R || pd >= R + POST_R || pd < 0.001) continue
+      const nx = px / pd
+      const nz = pz / pd
+      const into = b.vx * nx + b.vz * nz
+      b.x = post.x + nx * (R + POST_R)
+      b.z = post.z + nz * (R + POST_R)
+      if (into < 0) {
+        b.vx -= 1.7 * into * nx
+        b.vz -= 1.7 * into * nz
+      }
+    }
     // goals!
     const GL = GOALS[0]
     if (!st.current.resetAt && now - b.lastGoal > 2 && b.x > GL.x0 && b.x < GL.x1 && b.y < 1.7 && (b.z < F.z0 + 0.4 || b.z > F.z1 - 0.4) && inside(b.x, b.z)) {
@@ -369,22 +536,22 @@ export function Football() {
       st.current.sent = now
       bridge.send({ t: 'ball', x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, y: Math.round(b.y * 100) / 100, vx: Math.round(b.vx * 100) / 100, vz: Math.round(b.vz * 100) / 100, vy: Math.round(b.vy * 100) / 100 })
     }
-    // draw
-    if (g.current) g.current.position.set(b.x, b.y, b.z)
-    if (spin.current) {
-      spin.current.rotation.x += (b.vz * dt) / R
-      spin.current.rotation.z -= (b.vx * dt) / R
-    }
+    draw(dt)
   })
 
   return (
     <group ref={g} position={[FOOTBALL_SPOT[0], R, FOOTBALL_SPOT[1]]}>
       <group ref={spin}>
         <mesh castShadow>
-          <sphereGeometry args={[R, 16, 12]} />
-          <meshStandardMaterial map={tex} roughness={0.5} />
+          <sphereGeometry args={[R, 48, 32]} />
+          <meshStandardMaterial map={tex.map} bumpMap={tex.bump} bumpScale={1.6} roughness={0.38} metalness={0.02} />
         </mesh>
       </group>
+      {/* a soft patch of shade that shows where the ball is, even in the air */}
+      <mesh ref={shade} position={[0, -R + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[R * 1.15, 28]} />
+        <meshBasicMaterial color="#052e16" transparent opacity={0.32} depthWrite={false} />
+      </mesh>
       <Near x={FOOTBALL_SPOT[0]} z={FOOTBALL_SPOT[1]} r={9}>
         <Label position={[0, 0.9, 0]}>
           <div className="whitespace-nowrap rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-slate-700 shadow">⚽ walk into it or press E to kick</div>

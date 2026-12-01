@@ -4,6 +4,7 @@ import type { Group } from 'three'
 import { useGame, type Profile } from '../../state/gameStore'
 import { TRASH_BY_ID } from '../../state/gameData'
 import { env, remotePlayers } from '../../state/sceneRegistry'
+import { ghost, isAhead, outOfSight } from '../../state/others'
 import { SCHOOL_FIELD, surfaceY, type VehicleKind } from '../../state/world'
 import { Label } from './primitives'
 import { VehicleMesh } from './Vehicles'
@@ -30,13 +31,23 @@ function RemotePlayer({ id, profile }: { id: string; profile: Profile }) {
   const vehRef = useRef<Group>(null)
   const nearby = useGame((s) => s.nearbyMate === id)
   const talking = useVoice((v) => !!v.speaking[id])
+  const [hidden, setHidden] = useState(false)
+  const toldAhead = useRef(false)
 
   useFrame((_, rawDt) => {
     const g = group.current
     const r = remotePlayers.get(id)
     if (!g) return
-    g.visible = !!r
+    const away = !!r && outOfSight(r)
+    g.visible = !!r && !away
+    if (away !== hidden) setHidden(away)
     if (!r) return
+    // say once why a friend has gone: they are somewhere you have not opened yet
+    if (!toldAhead.current && isAhead(r)) {
+      toldAhead.current = true
+      useGame.getState().pushToast({ kind: 'team', emoji: '🧭', title: `${profile.name} is exploring ahead`, text: 'You will see them there once you have opened the way into the valley.' })
+    }
+    ghost(g)
     const dt = Math.min(rawDt, 0.05)
     if (!pos.current) pos.current = { x: r.x, z: r.z, h: r.heading }
     const p = pos.current
@@ -104,13 +115,17 @@ function RemotePlayer({ id, profile }: { id: string; profile: Profile }) {
           <TrashShape type={type} />
         </group>
       )}
-      <SpeechBubble id={id} y={2.6} />
-      <Label position={[0, 2.05, 0]}>
-        <div className="flex items-center gap-1 whitespace-nowrap rounded-full bg-cyan-300 px-2 text-xs font-bold text-slate-900 shadow ring-2 ring-white">
-          {talking ? '🔊' : '🧑'} {profile.name}
-          {nearby && <span className="rounded-full bg-indigo-500 px-1 text-[10px] text-white">C 💬</span>}
-        </div>
-      </Label>
+      {!hidden && (
+        <>
+          <SpeechBubble id={id} y={2.6} />
+          <Label position={[0, 2.05, 0]}>
+            <div className="flex items-center gap-1 whitespace-nowrap rounded-full bg-cyan-300 px-2 text-xs font-bold text-slate-900 shadow ring-2 ring-white">
+              {talking ? '🔊' : '🧑'} {profile.name}
+              {nearby && <span className="rounded-full bg-indigo-500 px-1 text-[10px] text-white">C 💬</span>}
+            </div>
+          </Label>
+        </>
+      )}
     </group>
   )
 }

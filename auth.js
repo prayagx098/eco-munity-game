@@ -145,15 +145,14 @@ export function sanitizeStory(s) {
     if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 40)) if (/^[a-zA-Z]{1,30}$/.test(k)) out[k] = v === true
     return out
   }
-  let base = null
-  if (s.base && typeof s.base === 'object') {
-    base = {}
-    for (const [k, v] of Object.entries(s.base).slice(0, 30)) if (/^[a-zA-Z]{1,20}$/.test(k) && Number.isFinite(v)) base[k] = v
-  }
+  // the eco jobs this player has done for the current level
+  const jobs = {}
+  if (s.jobs && typeof s.jobs === 'object') for (const [k, v] of Object.entries(s.jobs).slice(0, 30)) if (/^[a-zA-Z]{1,20}$/.test(k) && Number.isFinite(v)) jobs[k] = Math.max(0, Math.min(99, Math.floor(v)))
   return {
     chapter,
     stage: s.stage,
-    base,
+    paused: s.paused === true,
+    jobs,
     found: strs(s.found),
     completed: strs(s.completed),
     puzzles: flags(s.puzzles),

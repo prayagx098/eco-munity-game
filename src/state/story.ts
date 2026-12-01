@@ -1,18 +1,16 @@
-import { makeRoomForTrees } from './forest'
 import { create } from 'zustand'
 import { useGame, type Stats } from './gameStore'
 import { api, guestPid, useAuth } from './auth'
-import { ARCHAEOLOGY, GATE_BARRIER, GATE_BARRIER_Z, GUIDES, HEAPS, HOUSES, POND, SAPLING_SPOTS, TAPS, setDynamicObstacle, type GuideId } from './world'
+import { ARCHAEOLOGY, BIN_SLOTS, GARDEN_PLOTS, GATE_BARRIER, GATE_BARRIER_Z, GUIDES, HOUSES, HEAPS, POND, TAPS, setDynamicObstacle, type GuideId } from './world'
 import { cinematic, conversation, focus, player, triggerCinematic } from './sceneRegistry'
-import { PUZZLE_KEYS, SITES, storySite, type PuzzleKey } from './storySites'
+import { PUZZLE_KEYS, SITES, storySite, type Marker, type PuzzleKey } from './storySites'
 import { PUZZLES, isSolved, move, needsCheck, startState } from './puzzles'
-import { CHAPTERS, EPILOGUE, PROLOGUE, type Chapter, type Line, type Obj, type Page } from './levels'
+import { CHAPTERS, EPILOGUE, FINDER, PROLOGUE, type Chapter, type Line, type Obj, type Page } from './levels'
 import { useSettings } from './settings'
-import { isCampaign, useMode } from './mode'
 import { guideGate } from './guideGate'
 import { sfx } from '../audio/audio'
 
-export { ACTS, CHAPTERS, PROLOGUE } from './levels'
+export { ACTS, CHAPTERS, FINDER, PROLOGUE } from './levels'
 export type { Chapter, Line, Obj, Page } from './levels'
 
 /**
@@ -35,6 +33,7 @@ export const SPEAKERS: Record<string, Speaker> = {
   ada: { name: 'Ms. Ada', emoji: '👩‍🔬', color: '#22d3ee' },
   sam: { name: 'Ranger Sam', emoji: '🧢', color: '#a3e635' },
   lee: { name: 'Lifeguard Lee', emoji: '🛟', color: '#f87171' },
+  nila: { name: 'Nila, keeper of the old grounds', emoji: '🧤', color: '#a3e635' },
 }
 
 export type PuzzleState = Record<PuzzleKey, boolean>
@@ -59,7 +58,7 @@ export const settingOf = (d: Pick<Dialog, 'inPerson'>, who: string): Setting =>
 
 /** Dr. Vance leaves the Centre to join you in the valley once the Hall of Gears is done */
 export const guideAtCentre = (id: GuideId, st: { completed: string[]; stage: Stage }) =>
-  id === 'kabir' || !st.completed.includes('a11_gears') || st.stage === 'return' || st.stage === 'finished'
+  id === 'kabir' || id === 'nila' || !st.completed.includes('a11_gears') || st.stage === 'return' || st.stage === 'finished'
 
 /** the puzzle being played right now (never saved) */
 export interface Play {
@@ -80,7 +79,10 @@ export interface Play {
 interface StoryState {
   chapter: number
   stage: Stage
-  base: Stats | null
+  /** the player set the mission aside to play freely; nothing of it happens until they resume */
+  paused: boolean
+  /** the eco jobs THIS player has done for the current level (a friend's work never counts) */
+  jobs: Partial<Record<keyof Stats, number>>
   /** places reached and journal pages picked up in this level */
   found: string[]
   completed: string[]
@@ -97,6 +99,8 @@ interface StoryState {
   advance: () => void
   skip: () => void
   restart: () => void
+  pause: () => void
+  resume: () => void
   answer: () => void
   later: () => void
   /** walk up to someone at the Archaeology Centre and talk */
@@ -114,7 +118,8 @@ interface StoryState {
 const DEFAULTS = {
   chapter: 0,
   stage: 'new' as Stage,
-  base: null,
+  paused: false,
+  jobs: {} as StoryState['jobs'],
   found: [] as string[],
   completed: [] as string[],
   dialog: null,
@@ -127,8 +132,16 @@ const DEFAULTS = {
 
 let snoozeUntil = 0
 
-/** the people waiting at the Archaeology Centre to continue the story, if any */
-export function pendingMeet(st: { stage: Stage; chapter: number }): GuideId[] | null {
+/** whether the player is in the middle of a mission right now (rather than just playing in the town) */
+export const onMission = (st: { stage: Stage; paused: boolean }) => !st.paused && st.stage !== 'new' && st.stage !== 'finished'
+
+/**
+ * The people waiting to be talked to, if any. Before the first mission that is whoever found the clue, or the
+ * archaeologists: a player may go to either one first.
+ */
+export function pendingMeet(st: { stage: Stage; chapter: number; paused?: boolean }): GuideId[] | null {
+  if (st.paused) return null
+  if (st.stage === 'new') return ['nila', 'vance', 'kabir']
   if (st.stage === 'return') return ['kabir', 'vance']
   return st.stage === 'intro' ? (CHAPTERS[st.chapter]?.meet ?? null) : null
 }
@@ -138,6 +151,11 @@ function adviceFrom(id: GuideId): Line[] {
   const st = useStory.getState()
   const ch = CHAPTERS[st.chapter]
   if (st.stage === 'finished') return [{ who: id, text: 'The valley is alive again, {name}. Come and admire the cases whenever you like.' }]
+  if (id === 'nila') {
+    if (st.stage === 'intro' && st.chapter === 0) return [{ who: id, text: 'Have you told Dr. Vance and Mr. Kabir yet? The Archaeology Centre is beside the Town Plaza.' }]
+    if (st.stage === 'active' && st.chapter === 0) return [{ who: id, text: 'The desk is right here, {name}. I have not touched the drums. I think that is a job for you.' }]
+    return [{ who: id, text: 'Who would have thought one stuck rake could start all this? Go well, {name}.' }]
+  }
   if (st.stage !== 'active' || !ch) return [{ who: id, text: 'Give me a moment to find my notes, {name}.' }]
   const next = progressOf(ch).find((p) => !p.done)?.obj
   const lines: Line[] = [
@@ -210,15 +228,36 @@ export const useStory = create<StoryState>()((set, get) => ({
     setTimeout(() => tick(), 30500)
   },
   talkTo: (id) => {
+    if (get().dialog) return
+    // coming to talk is also how you pick a paused mission back up
+    if (get().paused) get().resume()
     const st = get()
-    if (st.dialog) return
+    if (st.stage === 'new') {
+      // whoever you speak to first, the finder or an archaeologist, can set the investigation going
+      const atCentre = id !== 'nila'
+      const lines = atCentre ? [...PROLOGUE, ...CHAPTERS[0].intro.slice(1)] : FINDER
+      set({ ringing: null, dialog: { lines: fill(lines), i: 0, then: atCentre ? 'intro' : 'prologue', inPerson: atCentre ? ['kabir', 'vance'] : ['nila'] } })
+      return
+    }
     const waiting = pendingMeet(st)
-    if (waiting) {
+    if (waiting?.includes(id)) {
       const lines = st.stage === 'return' ? EPILOGUE : CHAPTERS[st.chapter].intro
       set({ ringing: null, dialog: { lines: fill(lines), i: 0, then: st.stage === 'return' ? 'epilogue' : 'intro', inPerson: waiting } })
       return
     }
     set({ dialog: { lines: fill(adviceFrom(id)), i: 0, then: 'none', inPerson: [id] } })
+  },
+  pause: () => {
+    if (!onMission(get()) || get().dialog) return
+    get().closePuzzle()
+    set({ paused: true, ringing: null })
+    useGame.getState().pushToast({ kind: 'info', emoji: '⏸️', title: 'Mission paused', text: 'Play as long as you like. Resume from the mission card when you are ready.' })
+  },
+  resume: () => {
+    if (!get().paused) return
+    snoozeUntil = 0
+    sfx('ui')
+    set({ paused: false })
   },
   restart: () => {
     snoozeUntil = 0
@@ -227,7 +266,7 @@ export const useStory = create<StoryState>()((set, get) => ({
     set({ ...DEFAULTS })
   },
   open: (key) => {
-    if (!isCampaign()) return
+    if (get().paused) return
     const site = SITES[key]
     focus.active = true
     focus.x = site.x
@@ -314,7 +353,8 @@ export const useStory = create<StoryState>()((set, get) => ({
 const persisted = (s: StoryState) => ({
   chapter: s.chapter,
   stage: s.stage,
-  base: s.base,
+  paused: s.paused,
+  jobs: s.jobs,
   found: s.found,
   completed: s.completed,
   puzzles: s.puzzles,
@@ -384,8 +424,7 @@ async function loadRemote(myGen: number) {
 let lastKey = ''
 function syncWithAuth() {
   const a = useAuth.getState()
-  // the story is only loaded (and saved) in the Campaign, so Multiplayer can never change it
-  const key = !isCampaign() ? 'none' : a.status === 'in' ? `in:${a.user?.id}` : a.status === 'guest' ? 'guest' : 'none'
+  const key = a.status === 'in' ? `in:${a.user?.id}` : a.status === 'guest' ? 'guest' : 'none'
   if (key === lastKey) return
   lastKey = key
   gen++
@@ -396,10 +435,6 @@ function syncWithAuth() {
 }
 if (typeof window !== 'undefined') {
   useAuth.subscribe(syncWithAuth)
-  useMode.subscribe(() => {
-    syncWithAuth()
-    tick()
-  })
   syncWithAuth()
 }
 
@@ -418,13 +453,13 @@ export interface ObjProgress {
   done: boolean
 }
 
-export function progressOf(ch: Chapter, st = useStory.getState(), g = useGame.getState()): ObjProgress[] {
+export function progressOf(ch: Chapter, st = useStory.getState()): ObjProgress[] {
   return ch.objectives.map((obj) => {
     let have = 0
     let need = 1
     if (obj.kind === 'stat') {
       need = obj.n
-      have = Math.max(0, Math.min(need, g.stats[obj.stat] - (st.base?.[obj.stat] ?? g.stats[obj.stat])))
+      have = Math.max(0, Math.min(need, st.jobs[obj.stat] ?? 0))
     } else if (obj.kind === 'pages') {
       need = obj.pages.length
       have = obj.pages.filter((_, i) => st.found.includes(pageId(ch, i))).length
@@ -443,32 +478,25 @@ export const chapterOfPuzzle = (key: PuzzleKey) => CHAPTERS.find((c) => c.object
 
 /** make sure the town has enough of whatever the current level asks for, so nobody can get stuck */
 function ensureSupplies(ch: Chapter) {
-  for (const p of progressOf(ch)) {
-    if (p.done || p.obj.kind !== 'stat') continue
-    const left = p.need - p.have
-    const g = useGame.getState()
-    const stat = p.obj.stat
-    if (stat === 'sorted') {
-      for (let i = g.trash.filter((t) => !t.inPond).length; i < left + 2; i++) g.spawnTrash((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 8)
-    } else if (stat === 'pondCleaned') {
-      for (let i = g.trash.filter((t) => t.inPond).length; i < left; i++) g.spawnTrash(POND.x + (Math.random() - 0.5) * 6, POND.z + (Math.random() - 0.5) * 6, true)
-    } else if (stat === 'watered') {
-      if (Object.values(g.plots).filter((v) => v >= 60).length < left) useGame.setState((s) => ({ plots: { ...s.plots, 'plot-0': 85, 'plot-1': 80, 'plot-2': 75 } }))
-    } else if (stat === 'trees') {
-      const open = g.saplings.filter((s) => !s.planted).length
-      if (open >= left) continue
-      const extra = SAPLING_SPOTS.filter(([x, z]) => !g.saplings.some((s) => Math.hypot(s.x - x, s.z - z) < 1.5))
-        .slice(0, left - open)
-        .map(([x, z], i) => ({ id: `story-sapling-${Date.now()}-${i}`, x, z, planted: false }))
-      useGame.setState({ saplings: makeRoomForTrees([...g.saplings, ...extra], g.elapsed, left) })
-    } else if (stat === 'tapsFixed') {
-      if (TAPS.filter((t) => g.leaks[t.id]).length < left) useGame.setState((s) => ({ leaks: { ...s.leaks, ...Object.fromEntries(TAPS.slice(0, left).map((t) => [t.id, true])) } }))
-    } else if (stat === 'lightsOff') {
-      if (HOUSES.filter((h) => g.lights[h.id]).length < left) useGame.setState((s) => ({ lights: { ...s.lights, [HOUSES[1].id]: true, [HOUSES[3].id]: true, [HOUSES[5].id]: true } }))
-    } else if (stat === 'turned') {
-      if (HEAPS.filter((h) => g.heaps[h.id]).length < left) useGame.setState((s) => ({ heaps: { ...s.heaps, ...Object.fromEntries(HEAPS.slice(0, left).map((h) => [h.id, true])) } }))
+  for (const p of progressOf(ch)) if (!p.done && p.obj.kind === 'stat') useGame.getState().requestSupplies(p.obj.stat, p.need - p.have)
+}
+
+/** count an eco job this player has just done towards the current level */
+function countMyJob(e: Event) {
+  const st = useStory.getState()
+  if (st.stage !== 'active' || st.paused) return
+  const done = (e as CustomEvent<Partial<Stats>>).detail
+  const jobs = { ...st.jobs }
+  let changed = false
+  for (const o of CHAPTERS[st.chapter].objectives) {
+    if (o.kind !== 'stat' || !done[o.stat]) continue
+    const next = Math.min(o.n, (jobs[o.stat] ?? 0) + (done[o.stat] ?? 0))
+    if (next !== jobs[o.stat]) {
+      jobs[o.stat] = next
+      changed = true
     }
   }
+  if (changed) useStory.setState({ jobs })
 }
 
 function finishDialog(then: Dialog['then']) {
@@ -485,9 +513,9 @@ function finishDialog(then: Dialog['then']) {
     return
   }
   if (then === 'intro') {
-    useStory.setState({ dialog: null, stage: 'active', base: { ...g.stats }, found: [] })
+    useStory.setState({ dialog: null, stage: 'active', jobs: {}, found: [] })
     ensureSupplies(ch)
-    g.pushToast({ kind: 'info', emoji: ch.emoji, title: `Level ${st.chapter + 1}: ${ch.title}`, text: "Follow the golden light. Press J for Thorne's journal." })
+    g.pushToast({ kind: 'info', emoji: ch.emoji, title: `Level ${st.chapter + 1}: ${ch.title}`, text: "Your next stop is marked on the map. Press J for Thorne's journal." })
     return
   }
   if (then === 'outro') {
@@ -495,7 +523,7 @@ function finishDialog(then: Dialog['then']) {
     g.pushToast({ kind: 'badge', emoji: ch.relic.emoji, title: `${ch.relic.name} found!`, text: ch.fact })
     const completed = [...st.completed, ch.id]
     if (st.chapter + 1 >= CHAPTERS.length) useStory.setState({ dialog: null, stage: 'return', completed })
-    else useStory.setState({ dialog: null, chapter: st.chapter + 1, stage: 'intro', base: null, found: [], completed })
+    else useStory.setState({ dialog: null, chapter: st.chapter + 1, stage: 'intro', jobs: {}, found: [], completed })
     return
   }
   useStory.setState({ dialog: null })
@@ -517,31 +545,86 @@ function blockerFor(ch: Chapter, key: PuzzleKey): string | null {
 
 export const GATE_LEVEL = 'a07_gate'
 
-/** the bridge into the valley is down: always in Multiplayer, and in the Campaign once its gate is solved */
-export const valleyOpen = (st: { puzzles: PuzzleState; completed: string[] }, mode = useMode.getState().mode) =>
-  mode === 'multiplayer' || st.puzzles.gate || st.completed.includes(GATE_LEVEL)
+/** has this player opened the way into the valley? Each player's bridge comes down in their own game */
+export const valleyOpen = (st: { puzzles: PuzzleState; completed: string[] }) => st.puzzles.gate || st.completed.includes(GATE_LEVEL)
+
+type Spot = { x: number; z: number }
+const nearestOf = <T extends Spot>(list: T[]): T | null => [...list].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0] ?? null
+
+const JOB_ICONS: Partial<Record<keyof Stats, string>> = { sorted: '🧴', watered: '💧', trees: '🌱', pondCleaned: '🎣', tapsFixed: '🔧', lightsOff: '💡', turned: '🪱', rode: '🚲' }
+
+/** where in town the nearest chance to do this eco job is */
+function jobSpot(stat: keyof Stats): Spot | null {
+  const g = useGame.getState()
+  const mid = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 })
+  switch (stat) {
+    case 'sorted':
+      return nearestOf<Spot>(g.carrying?.kind === 'trash' ? BIN_SLOTS : g.trash.filter((t) => !t.inPond))
+    case 'pondCleaned':
+      if (g.carrying?.kind === 'trash') return nearestOf(BIN_SLOTS)
+      return nearestOf(g.trash.filter((t) => t.inPond)) ?? { x: POND.x, z: POND.z + POND.r + 1.4 }
+    case 'watered':
+      return nearestOf(GARDEN_PLOTS.filter((p) => (g.plots[p.id] ?? 0) >= 60).map(mid)) ?? mid(GARDEN_PLOTS[0])
+    case 'trees':
+      return nearestOf(g.saplings.filter((p) => !p.planted))
+    case 'tapsFixed':
+      return nearestOf(TAPS.filter((t) => g.leaks[t.id]))
+    case 'lightsOff':
+      return nearestOf(HOUSES.filter((h) => g.lights[h.id]).map((h) => ({ x: h.door[0], z: h.door[1] })))
+    case 'turned':
+      return nearestOf(HEAPS.filter((h) => g.heaps[h.id]))
+    case 'rode':
+      return nearestOf(g.vehicles)
+    default:
+      return null
+  }
+}
+
+/** the mission markers for the map: where to go next, and any other places that would also help */
+function markersFor(st: StoryState, ch: Chapter | undefined, prog: ObjProgress[]): { beacon: Marker | null; others: Marker[] } {
+  const none = { beacon: null, others: [] as Marker[] }
+  if (st.paused || st.stage === 'finished') return none
+  const centre: Marker = { x: (GUIDES[0].x + GUIDES[1].x) / 2, z: ARCHAEOLOGY.z0 + 3.6, icon: 'A', label: 'Archaeology Centre' }
+  if (st.stage === 'new') {
+    const nila = GUIDES.find((g) => g.id === 'nila')!
+    const both: Marker[] = [centre, { x: nila.x, z: nila.z, icon: '?', label: 'Nila has found something' }]
+    const beacon = nearestOf(both)!
+    return { beacon, others: both.filter((m) => m !== beacon) }
+  }
+  if (pendingMeet(st)) return { beacon: centre, others: [] }
+  if (st.stage !== 'active' || !ch) return none
+
+  const list: Marker[] = []
+  const first = prog.find((p) => !p.done && p.obj.kind !== 'stat')?.obj
+  if (first?.kind === 'pages') {
+    first.pages.forEach((p, i) => {
+      if (!st.found.includes(pageId(ch, i))) list.push({ x: p.x, z: p.z, icon: '📜', label: 'Journal page' })
+    })
+    const near = nearestOf(list)
+    if (near) list.unshift(...list.splice(list.indexOf(near), 1))
+  } else if (first?.kind === 'reach') list.push({ x: first.x, z: first.z, icon: '★', label: first.text })
+  else if (first?.kind === 'puzzle' && !storySite.locked) list.push({ ...SITES[first.puzzle], icon: SITES[first.puzzle].emoji, label: SITES[first.puzzle].label })
+  for (const p of prog) {
+    if (p.done || p.obj.kind !== 'stat') continue
+    const spot = jobSpot(p.obj.stat)
+    if (spot) list.push({ x: spot.x, z: spot.z, icon: JOB_ICONS[p.obj.stat] ?? '★', label: p.obj.text })
+  }
+  return { beacon: list[0] ?? null, others: list.slice(1) }
+}
 
 /** tell the world what the story is waiting for, and keep the valley shut until its gate is solved */
 function syncWorld() {
   const st = useStory.getState()
   const ch = CHAPTERS[st.chapter]
-  const prog = st.stage === 'active' && ch ? progressOf(ch) : []
+  const prog = st.stage === 'active' && !st.paused && ch ? progressOf(ch) : []
   const nextPuzzle = prog.find((p) => p.obj.kind === 'puzzle' && !p.done)?.obj
   const key = nextPuzzle?.kind === 'puzzle' ? nextPuzzle.puzzle : null
   storySite.key = key
   storySite.locked = key ? blockerFor(ch, key) : null
-
-  // the guiding light: the nearest missing page, then a place to reach, then the puzzle (eco jobs are all over town)
-  let beacon: { x: number; z: number } | null = null
-  const first = prog.find((p) => !p.done && p.obj.kind !== 'stat')?.obj
-  if (first?.kind === 'pages') {
-    const left = first.pages.filter((_, i) => !st.found.includes(pageId(ch, i)))
-    beacon = left.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0] ?? null
-  } else if (first?.kind === 'reach') beacon = first
-  else if (first?.kind === 'puzzle' && !storySite.locked) beacon = SITES[first.puzzle]
   storySite.meet = pendingMeet(st)
-  if (storySite.meet) beacon = { x: (GUIDES[0].x + GUIDES[1].x) / 2, z: ARCHAEOLOGY.z0 + 3.6 }
+  const { beacon, others } = markersFor(st, ch, prog)
   storySite.beacon = beacon
+  storySite.others = others
 
   const open = valleyOpen(st)
   // only raise the barrier while the player is on the town side, so nobody gets trapped in the valley
@@ -556,7 +639,7 @@ function syncWorld() {
 function explore() {
   const st = useStory.getState()
   const g = useGame.getState()
-  if (st.stage !== 'active' || g.screen !== 'playing' || st.dialog) return
+  if (st.stage !== 'active' || st.paused || g.screen !== 'playing' || st.dialog) return
   const ch = CHAPTERS[st.chapter]
   for (const o of ch.objectives) {
     if (o.kind === 'pages') {
@@ -580,29 +663,15 @@ function tick() {
   const g = useGame.getState()
   if (g.screen !== 'playing') return
   const st = useStory.getState()
-  if (!st.ready) return
-  if (st.stage === 'active') {
-    const ch = CHAPTERS[st.chapter]
-    if (st.base) {
-      const fixed = { ...st.base }
-      let changed = false
-      for (const k of Object.keys(fixed) as (keyof Stats)[]) {
-        if (g.stats[k] < fixed[k]) {
-          fixed[k] = g.stats[k]
-          changed = true
-        }
-      }
-      if (changed) useStory.setState({ base: fixed })
-    }
-    if (progressOf(ch).every((p) => p.done)) useStory.setState({ stage: 'outro' })
-  }
+  if (!st.ready || st.paused) return
+  if (st.stage === 'active' && progressOf(CHAPTERS[st.chapter]).every((p) => p.done)) useStory.setState({ stage: 'outro' })
   const now = useStory.getState()
   if (now.dialog || now.ringing || busy()) return
   // conversations at the Centre wait until the player walks over and starts them
   if (pendingMeet(now)) return
-  if (now.stage !== 'new' && now.stage !== 'intro' && now.stage !== 'outro') return
-  const lines = fill(now.stage === 'new' ? PROLOGUE : now.stage === 'intro' ? CHAPTERS[now.chapter].intro : CHAPTERS[now.chapter].outro)
-  const dialog: Dialog = { lines, i: 0, then: now.stage === 'new' ? 'prologue' : now.stage === 'intro' ? 'intro' : 'outro', inPerson: [] }
+  if (now.stage !== 'intro' && now.stage !== 'outro') return
+  const lines = fill(now.stage === 'intro' ? CHAPTERS[now.chapter].intro : CHAPTERS[now.chapter].outro)
+  const dialog: Dialog = { lines, i: 0, then: now.stage === 'intro' ? 'intro' : 'outro', inPerson: [] }
   // what you have just seen or read can follow straight on; a person who is somewhere else has to ring first
   const caller = lines.find((l) => settingOf(dialog, l.who) === 'phone')?.who
   if (now.stage === 'outro' && settingOf(dialog, lines[0].who) !== 'phone') useStory.setState({ dialog })
@@ -636,22 +705,25 @@ if (typeof window !== 'undefined') {
   queueMicrotask(() => {
     useGame.subscribe(tick)
   })
+  window.addEventListener('eco-my-job', countMyJob)
   window.setInterval(explore, 200)
+  // the markers follow you as you walk
+  window.setInterval(() => useGame.getState().screen === 'playing' && syncWorld(), 700)
   window.setInterval(() => {
     const st = useStory.getState()
-    if (st.stage === 'active' && useGame.getState().screen === 'playing') ensureSupplies(CHAPTERS[st.chapter])
+    if (st.stage === 'active' && !st.paused && useGame.getState().screen === 'playing') ensureSupplies(CHAPTERS[st.chapter])
   }, 6000)
 }
 useStory.subscribe((s, p) => {
   if (s.dialog !== p.dialog) staging(s)
-  if (s.stage !== p.stage || s.dialog !== p.dialog || s.ready !== p.ready || s.puzzles !== p.puzzles || s.found !== p.found || s.openPuzzle !== p.openPuzzle || s.chapter !== p.chapter) tick()
+  if (s.stage !== p.stage || s.dialog !== p.dialog || s.ready !== p.ready || s.puzzles !== p.puzzles || s.found !== p.found || s.openPuzzle !== p.openPuzzle || s.chapter !== p.chapter || s.paused !== p.paused || s.jobs !== p.jobs) tick()
 })
 
 /** the player pressed E at the puzzle the story is waiting for */
 function usePuzzleSite(e: Event) {
   const target = (e as CustomEvent<{ id?: string }>).detail?.id
   syncWorld()
-  if (target === 'kabir' || target === 'vance') return useStory.getState().talkTo(target)
+  if (target === 'kabir' || target === 'vance' || target === 'nila') return useStory.getState().talkTo(target)
   const { key, locked } = storySite
   if (!key) return
   if (locked) {
@@ -662,5 +734,4 @@ function usePuzzleSite(e: Event) {
   useStory.getState().open(key)
 }
 if (typeof window !== 'undefined') window.addEventListener('eco-puzzle', usePuzzleSite)
-// the people at the Centre only have something to say in the Campaign
-guideGate.present = (id) => isCampaign() && guideAtCentre(id, useStory.getState())
+guideGate.present = (id) => guideAtCentre(id, useStory.getState())

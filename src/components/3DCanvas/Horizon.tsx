@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { usePreset } from '../../state/settings'
-import { RIVER, ROADS_EW, ROAD_W, ROAD_X, WORLD_HALF, WORLD_MAX_X, WORLD_MAX_Z, WORLD_MIN_X } from '../../state/world'
+import { RIVER, ROADS_EW, ROAD_W, ROAD_X, ROAD_SOUTH, WORLD_HALF, WORLD_MAX_X, WORLD_MAX_Z, WORLD_MIN_X } from '../../state/world'
 import { Block, sharedMaterials } from './primitives'
 import { getTexture } from './textures'
 import { seeded } from './Weather'
@@ -131,19 +131,19 @@ export function Outskirts() {
     const snow: typeof out = []
     for (let i = 0; i < 46; i++) {
       const a = (i / 46) * Math.PI * 2 + (r() - 0.5) * 0.1
-      const dist = 150 + r() * 70
+      const dist = 180 + r() * 70
       const x = Math.cos(a) * dist
       // the southern range stands further back, beyond the valley
-      const z = Math.sin(a) * dist + (Math.sin(a) > 0.2 ? 110 : 0)
+      const z = Math.sin(a) * dist + (Math.sin(a) > 0.2 ? 205 : 0)
       const h = 26 + r() * 30
       const w = 30 + r() * 30
-      const far = (dist - 150) / 70
+      const far = (dist - 180) / 70
       const c = new THREE.Color('#6e8f7a').lerp(new THREE.Color('#8097b2'), far * 0.8 + r() * 0.15).getStyle()
       out.push({ p: [x, -3, z], s: [w, h, w], c, r: r() * 3 })
       if (h > 38) snow.push({ p: [x, -3 + h * 0.66, z], s: [w * 0.36, h * 0.36, w * 0.36], c: '#f4f8ff', r: 0 })
     }
     // a few far islands out at sea (east)
-    for (let i = 0; i < 4; i++) out.push({ p: [210 + r() * 80, -2, -80 + i * 55], s: [34, 10 + r() * 8, 34], c: '#6f9a74', r: r() * 3 })
+    for (let i = 0; i < 4; i++) out.push({ p: [240 + r() * 80, -2, -80 + i * 55], s: [34, 10 + r() * 8, 34], c: '#6f9a74', r: r() * 3 })
     return { out, snow }
   }, [])
 
@@ -157,7 +157,7 @@ export function Outskirts() {
       const m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
       const x = (Math.cos(a) / m) * ring
       let z = (Math.sin(a) / m) * ring
-      if (z > 50) z += 100
+      if (z > 50) z += 175
       if (x > WORLD_HALF - 4) continue // the east side is the sea
       const h = 7 + r() * 9
       const w = 20 + r() * 18
@@ -176,8 +176,8 @@ export function Outskirts() {
     let tries = 0
     while (tr.length < want && tries < want * 40) {
       tries++
-      const x = (r() - 0.5) * 270
-      const z = (r() - 0.5) * 270
+      const x = (r() - 0.5) * 320
+      const z = (r() - 0.5) * 320
       const d = Math.max(Math.abs(x), Math.abs(z))
       if (d < E + 0.5 || x > WORLD_HALF + 0.5) continue
       if (Math.abs(x) < E + 0.5 && z > 0 && z < WORLD_MAX_Z + 1) continue // the southern valley is playable
@@ -198,7 +198,7 @@ export function Outskirts() {
     const out: { p: [number, number, number]; s: [number, number, number]; c: string; r: number }[] = []
     const tones = ['#9ca3af', '#a8a29e', '#8b95a3', '#6f8f5a', '#5f8a4f']
     // the sides of the southern valley
-    for (let z = WORLD_HALF + 2; z <= WORLD_MAX_Z; z += 2.6) {
+    for (let z = ROAD_SOUTH + 12; z <= WORLD_MAX_Z; z += 2.6) {
       for (const x of [WORLD_MIN_X - 0.1, WORLD_MAX_X + 0.1]) {
         const s = 0.9 + r() * 1.1
         out.push({ p: [x + (r() - 0.5), s * 0.35, z], s: [s * 1.2, s * 0.8, s], c: r() > 0.5 ? '#8b95a3' : '#6f8f5a', r: r() * 3 })
@@ -264,7 +264,7 @@ export function Outskirts() {
 
       {/* "road closed" barriers where the road leaves the playable town */}
       {[-1, 1].map((sd) => (
-        <group key={sd} position={[ROAD_X, 0, sd * (WORLD_HALF - 1.4)]}>
+        <group key={sd} position={[ROAD_X, 0, sd > 0 ? ROAD_SOUTH - 1.4 : -(WORLD_HALF - 1.4)]}>
           {[-ROAD_W / 2, ROAD_W / 2].map((x) => (
             <Block key={x} position={[x, 0.45, 0]} size={[0.2, 0.9, 0.2]} color="#334155" />
           ))}

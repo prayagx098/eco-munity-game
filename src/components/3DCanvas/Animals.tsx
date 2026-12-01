@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import type { Group, Mesh } from 'three'
 import { getTownEcoStatus, useGame } from '../../state/gameStore'
 import { bodies, companionPos, duckFeeds, fetchStick, player, remotePlayers } from '../../state/sceneRegistry'
+import { outOfSight } from '../../state/others'
 import { POND, RIVER, groundY } from '../../state/world'
 import { Block, Label, Plastic } from './primitives'
 import { sfx } from '../../audio/audio'
@@ -64,8 +65,11 @@ export function RemotePet({ id }: { id: string }) {
     const g = ref.current
     const pet = remotePlayers.get(id)?.pet
     if (!g) return
-    g.visible = !!pet
-    if (kind !== (pet?.kind ?? null)) setKind(pet?.kind ?? null)
+    const owner = remotePlayers.get(id)
+    const away = !!owner && outOfSight(owner)
+    g.visible = !!pet && !away
+    const shown = away ? null : (pet?.kind ?? null)
+    if (kind !== shown) setKind(shown)
     if (!pet) return
     if (name !== pet.name) setName(pet.name)
     if (waiting !== pet.waiting) setWaiting(pet.waiting)

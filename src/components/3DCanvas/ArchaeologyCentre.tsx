@@ -18,9 +18,11 @@ const FLOOR = 0.14
 const LOOK: Record<GuideId, { shirt: string; pants: string; hair: string; longHair?: boolean; hat?: string; glasses?: string }> = {
   kabir: { shirt: '#92400e', pants: '#44403c', hair: '#e7e5e4', hat: 'hat-straw', glasses: 'glasses-round' },
   vance: { shirt: '#0369a1', pants: '#78716c', hair: '#3f2314', longHair: true },
+  nila: { shirt: '#65a30d', pants: '#57534e', hair: '#1c1917', longHair: true, hat: 'hat-straw' },
 }
+const FACE: Record<GuideId, string> = { kabir: '👴🏽', vance: '🔍', nila: '🧤' }
 
-function Guide({ id }: { id: GuideId }) {
+export function Guide({ id, floor = FLOOR }: { id: GuideId; floor?: number }) {
   const g = GUIDES.find((x) => x.id === id)!
   const here = useStory((s) => guideAtCentre(id, s))
   const waiting = useStory((s) => !!pendingMeet(s)?.includes(id) && !s.dialog)
@@ -45,11 +47,11 @@ function Guide({ id }: { id: GuideId }) {
   })
   if (!here) return null
   return (
-    <group position={[g.x, FLOOR, g.z]}>
+    <group position={[g.x, floor, g.z]}>
       <group ref={turn} rotation={[0, g.rot, 0]}>
         <Minifig {...LOOK[id]} anim={anim} />
       </group>
-      <Tag text={id === 'kabir' ? '👴🏽' : '🔍'} size={0.46} position={[0, 2.2, 0]} />
+      <Tag text={FACE[id]} size={0.46} position={[0, 2.2, 0]} />
       {waiting && (
         <group ref={mark} position={[0, 2.75, 0]}>
           <Tag text="❗" size={0.75} position={[0, 0, 0]} bg="#fde047" fg="#7c2d12" />
@@ -239,9 +241,10 @@ export function ArchaeologyCentre() {
         </group>
       ))}
       <RuinWall position={[x1 + 0.35, 0, z0 + 1]} width={1.6} height={0.9} seed={5} turn={Math.PI / 2} />
-      {GUIDES.map((g) => (
-        <Guide key={g.id} id={g.id} />
-      ))}
+      <Guide id="kabir" />
+      <Guide id="vance" />
+      {/* Nila waits out at the Old School Library, beside what she found */}
+      <Guide id="nila" floor={0.04} />
     </group>
   )
 }
