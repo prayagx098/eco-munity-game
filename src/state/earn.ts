@@ -16,10 +16,10 @@ export interface EcoJob {
 }
 
 export const ECO_JOBS: EcoJob[] = [
-  { id: 'sort', label: 'Sort 8 litter items correctly', emoji: '♻️', stats: ['sorted'], target: 8, coins: 10 },
-  { id: 'water', label: 'Water garden crops (2)', emoji: '💧', stats: ['watered'], target: 2, coins: 8 },
-  { id: 'fix', label: 'Fix leaking taps or switch off lights (2)', emoji: '🔧', stats: ['tapsFixed', 'lightsOff'], target: 2, coins: 10 },
-  { id: 'compost', label: 'Turn compost heaps (2)', emoji: '🪱', stats: ['turned'], target: 2, coins: 8 },
+  { id: 'sort', label: 'Sort 4 litter items correctly', emoji: '♻️', stats: ['sorted'], target: 4, coins: 5 },
+  { id: 'water', label: 'Water a garden crop', emoji: '💧', stats: ['watered'], target: 1, coins: 4 },
+  { id: 'fix', label: 'Fix a leaking tap or switch off a light', emoji: '🔧', stats: ['tapsFixed', 'lightsOff'], target: 1, coins: 5 },
+  { id: 'compost', label: 'Turn a compost heap', emoji: '🪱', stats: ['turned'], target: 1, coins: 4 },
 ]
 
 /** coins per correctly sorted item - uncapped continuous earning */

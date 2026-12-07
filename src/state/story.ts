@@ -476,6 +476,32 @@ export function pagesOf(ch: Chapter, found = useStory.getState().found, done = f
 /** the level that a puzzle belongs to */
 export const chapterOfPuzzle = (key: PuzzleKey) => CHAPTERS.find((c) => c.objectives.some((o) => o.kind === 'puzzle' && o.puzzle === key))
 
+/** testing only (?hack in the address): finish one task of the current mission, or all of them, without doing it */
+export function hackComplete(id?: string) {
+  const st = useStory.getState()
+  if (st.paused) return
+  if (st.stage !== 'active') {
+    // waiting for a talk or a call: have it, and skip to the end
+    if (pendingMeet(st)) st.talkTo('kabir')
+    else if (st.ringing) st.answer()
+    else if (!st.dialog && st.stage === 'intro') useStory.setState({ dialog: { lines: fill(CHAPTERS[st.chapter].intro), i: 0, then: 'intro', inPerson: [] } })
+    useStory.getState().skip()
+    return
+  }
+  const ch = CHAPTERS[st.chapter]
+  for (const o of ch.objectives) {
+    if (id && o.id !== id) continue
+    const now = useStory.getState()
+    if (o.kind === 'stat') useStory.setState({ jobs: { ...now.jobs, [o.stat]: o.n } })
+    else if (o.kind === 'reach') useStory.setState({ found: [...new Set([...now.found, reachId(ch, o.id)])] })
+    else if (o.kind === 'pages') useStory.setState({ found: [...new Set([...now.found, ...o.pages.map((_, i) => pageId(ch, i))])] })
+    else {
+      if (now.openPuzzle) now.closePuzzle()
+      useStory.getState().solvePuzzle(o.puzzle)
+    }
+  }
+}
+
 /** make sure the town has enough of whatever the current level asks for, so nobody can get stuck */
 function ensureSupplies(ch: Chapter) {
   for (const p of progressOf(ch)) if (!p.done && p.obj.kind === 'stat') useGame.getState().requestSupplies(p.obj.stat, p.need - p.have)

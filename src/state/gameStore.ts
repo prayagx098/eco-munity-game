@@ -661,9 +661,14 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
       add(dist(b.x, b.z), 1.9, { kind: 'bin', targetId: b.id, label: `Put in ${def.label}`, emoji: def.emoji, x: b.x, z: b.z })
     }
   } else {
+    // you cannot wade into the pond, so from anywhere on its bank you can scoop out whatever is floating (nearest first)
+    const onBank = dist(POND.x, POND.z) < POND.r + 2.6
     for (const t of s.trash) {
       const type = TRASH_BY_ID[t.typeId]
-      add(dist(t.x, t.z), t.inPond ? 3.2 : 1.7, { kind: 'pickup', targetId: t.id, label: `Pick up ${type.label}`, emoji: type.emoji, x: t.x, z: t.z })
+      const reach = !t.inPond ? 1.7 : onBank ? POND.r * 2 + 3 : 3.2
+      // floating rubbish counts as nearer than it is, so it comes before other things you could do on the bank
+      const d = dist(t.x, t.z)
+      if (d <= reach) add(t.inPond ? Math.max(0, d - 6) : d, reach, { kind: 'pickup', targetId: t.id, label: `Pick up ${type.label}`, emoji: type.emoji, x: t.x, z: t.z })
     }
     for (const sp of s.saplings) {
       if (!sp.planted) add(dist(sp.x, sp.z), 1.9, { kind: 'plant', targetId: sp.id, label: 'Plant a tree', emoji: '🌱', x: sp.x, z: sp.z })
@@ -739,7 +744,9 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
 
     // 4. Feed Seeds to Pond Ducks
     const dPond = dist(POND.x, POND.z)
-    if (dPond < 9.5 && !player.vehicle && !s.carrying) {
+    // the ducks wait while there is still rubbish to fish out beside you
+    const rubbishInReach = options.some((o) => o.kind === 'pickup' && s.trash.some((t) => t.id === o.targetId && t.inPond))
+    if (dPond < 9.5 && !player.vehicle && !s.carrying && !rubbishInReach) {
       add(dPond - 4, 9.5, {
         kind: 'feed-ducks',
         targetId: 'pond-ducks',

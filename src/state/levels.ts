@@ -84,7 +84,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'vance', text: "Investigate it with us. Find the tubes, then open that desk. Clear litter as you go, and come to us whenever you are stuck: Kabir remembers more than he admits." },
     ],
     objectives: [
-      { id: "sort", kind: "stat", stat: "sorted", n: 4, text: "Clear litter while you search: sort 4 pieces", where: "Town Plaza and the paths around it" },
+      { id: "sort", kind: "stat", stat: "sorted", n: 2, text: "Clear litter while you search: sort 2 pieces", where: "Town Plaza and the paths around it" },
       { id: "pages", kind: "pages", text: "Find the 3 torn pages", where: "Around the middle of town", pages: [
           { x: -8, z: 2.5, text: "My lock hides what the Ancients loved most of all. It is five letters long." },
           { x: 9, z: -9, text: "I never write a secret plainly. In my Explorer's Code, every letter has stepped ONE place forward in the alphabet." },
@@ -111,7 +111,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'vance', text: "Sunwatch Hill, in the far north-east corner. Nobody has been up there in years. Farmer Joy knows the old path, but her crops are wilting, so help her first. His notes about each guardian are scattered too." },
     ],
     objectives: [
-      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Help Farmer Joy: water 2 crops, and Joy will show you the old path", where: "Community Garden" },
+      { id: "water", kind: "stat", stat: "watered", n: 1, text: "Help Farmer Joy: water 1 crop, and Joy will show you the old path", where: "Community Garden" },
       { id: "pages", kind: "pages", text: "Find Thorne's 3 notes on the guardians", where: "Garden, park and Maple Street", pages: [
           { x: 18, z: 13.5, text: "The Eagle eats breakfast facing the new sun. The Owl starts work as that sun goes to bed, and looks straight at it." },
           { x: 8, z: -33, text: "At noon in our part of the world the sun stands in the south. The Turtle always follows its own noon shadow." },
@@ -138,7 +138,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'sam', text: "The soil is washing away. Give the forest something to hold, and then see what the stones ask." },
     ],
     objectives: [
-      { id: "trees", kind: "stat", stat: "trees", n: 3, text: "Plant 3 saplings to hold the soil", where: "Pine Forest" },
+      { id: "trees", kind: "stat", stat: "trees", n: 1, text: "Plant a sapling to hold the soil", where: "Pine Forest" },
       { id: "pages", kind: "pages", text: "Find Thorne's 2 forest notes", where: "Pine Forest", pages: [
           { x: 60, z: -60, text: "A fallen tree is not the end. Somebody must eat it first, and they wear caps." },
           { x: 80, z: -66, text: "What the eaters leave behind is the bed the next sleeper lies in. But begin with the sleeper, not the bed." },
@@ -161,10 +161,9 @@ export const CHAPTERS: Chapter[] = [
     relic: { name: "The Sunken Aqueduct Key", emoji: '🗝️', color: '#06b6d4' },
     intro: [
       { who: 'thorne', text: "My water table is a small copy of the whole aqueduct. Mend the small one and the great sluice will follow." },
-      { who: 'ada', text: "First the real water, {name}. Those old works still feed the duck pond. Rubbish is jamming the pond's end, and a leaking tap is stealing the pressure." },
+      { who: 'ada', text: "First the real water, {name}. A leaking tap is stealing the water pressure those old works need." },
     ],
     objectives: [
-      { id: "pond", kind: "stat", stat: "pondCleaned", n: 3, text: "Fish 3 pieces of rubbish out of the pond", where: "Duck Pond Park" },
       { id: "tap", kind: "stat", stat: "tapsFixed", n: 1, text: "Fix 1 leaking tap", where: "Around town" },
       { id: "sluice", kind: "puzzle", puzzle: "sluice", text: "Rebuild the channel on the water table", where: "The Old Waterworks, far south-east" },
     ],
@@ -213,7 +212,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'thorne', text: "The Ancients had no loudspeakers and no hurry. They remembered by song." },
     ],
     objectives: [
-      { id: "turned", kind: "stat", stat: "turned", n: 2, text: "Turn 2 compost heaps: Ranger Sam needs compost to mend the woodland paths", where: "Recycling Center, Garden or School" },
+      { id: "turned", kind: "stat", stat: "turned", n: 1, text: "Turn a compost heap: Ranger Sam needs compost to mend the woodland paths", where: "Recycling Center, Garden or School" },
       { id: "pages", kind: "pages", text: "Find Thorne's 2 woodland notes", where: "Whispering Woods", pages: [
           { x: -52, z: 66, text: "The stones judge only your memory. A mistake costs nothing but the song, which begins again." },
           { x: -86, z: 60, text: "My own trick: I name each colour aloud as it shines." },
@@ -239,10 +238,10 @@ export const CHAPTERS: Chapter[] = [
       { who: 'kabir', text: "Hold that lens to the map. There. The Great Canyon Pass, exactly where my memory refused to put it." },
       { who: 'kabir', text: "I walked as far as the gate with him. The bridge was drawn up. He asked me to turn back, and I did. I have regretted it ever since." },
       { who: 'vance', text: "The Monolith takes the tablet, but his notes say the bridge answers only to fire. All nine braziers, burning as one." },
-      { who: 'kabir', text: "Take this warden's note about saving oil: switch off the lights nobody is using in town before you go. And {name}, this time somebody should go all the way." },
+      { who: 'kabir', text: "Take this warden's note about saving oil: switch off a light nobody is using in town before you go. And {name}, this time somebody should go all the way." },
     ],
     objectives: [
-      { id: "lights", kind: "stat", stat: "lightsOff", n: 2, text: "Switch off 2 wasted lights to save power", where: "Maple Street" },
+      { id: "lights", kind: "stat", stat: "lightsOff", n: 1, text: "Switch off a wasted light to save power", where: "Maple Street" },
       { id: "canyon", kind: "reach", x: 0, z: 78, r: 7, text: "Journey south to the Great Canyon Pass", where: "Past Whispering Woods" },
       { id: "pages", kind: "pages", text: "Find the gatekeeper's note", where: "Near the Canyon Pass", pages: [
           { x: -14, z: 68, text: "Fire is a gossip. Touch one brazier and the ones beside it change their minds. Touching the same one twice only undoes your work." },
@@ -294,7 +293,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'joy', text: "Radio check! If you're learning to share water, {name}, practise on my crops first." },
     ],
     objectives: [
-      { id: "water", kind: "stat", stat: "watered", n: 2, text: "Practise careful watering: 2 crops", where: "Community Garden" },
+      { id: "water", kind: "stat", stat: "watered", n: 1, text: "Practise careful watering: 1 crop", where: "Community Garden" },
       { id: "pages", kind: "pages", text: "Find the gardener's 2 notes", where: "In the eastern ruins", pages: [
           { x: 21, z: 101, text: "We had no marked jars. We knew only what each urn holds when full: eight, five and three." },
           { x: 57, z: 99, text: "Pour until one urn is empty or the other is full. Stop there, and you know exactly what you have." },
@@ -421,11 +420,10 @@ export const CHAPTERS: Chapter[] = [
     relic: { name: "The Twin Springs Charm", emoji: '🔱', color: '#0ea5e9' },
     intro: [
       { who: 'thorne', text: "I opened the great channel to one village first, meaning to mend the other later. The wall burst. That mistake cost me years." },
-      { who: 'ada', text: "Radio's back! Keep our end healthy while you work on yours, {name}." },
+      { who: 'ada', text: "Radio's back! A tap is leaking at our end. Stop it while you work on yours, {name}." },
     ],
     objectives: [
-      { id: "pond", kind: "stat", stat: "pondCleaned", n: 2, text: "Keep the pond intake clear: 2 pieces", where: "Duck Pond Park" },
-      { id: "tap", kind: "stat", stat: "tapsFixed", n: 2, text: "Stop 2 leaks in town", where: "Around town" },
+      { id: "tap", kind: "stat", stat: "tapsFixed", n: 1, text: "Stop a leak in town", where: "Around town" },
       { id: "pages", kind: "pages", text: "Find the repair note", where: "Near the old aqueduct", pages: [
           { x: 23, z: 208, text: "Two roads from one spring. Build both at once, or neither. Somewhere the water must part: look for three-way stones." },
         ] },

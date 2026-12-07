@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useGame } from '../../state/gameStore'
-import { ACTS, CHAPTERS, SPEAKERS, pagesOf, pendingMeet, progressOf, settingOf, useStory, type Setting } from '../../state/story'
+import { ACTS, CHAPTERS, SPEAKERS, hackComplete, pagesOf, pendingMeet, progressOf, settingOf, useStory, type Setting } from '../../state/story'
 import { GUIDES } from '../../state/world'
 import { sfx } from '../../audio/audio'
 
@@ -9,6 +9,19 @@ import { sfx } from '../../audio/audio'
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && !!e.target.closest('input, textarea')
 
 const CARD = 'pointer-events-auto w-[min(65vw,16rem)] sm:w-64 rounded-xl glass shadow-lg'
+
+/** testing only: adding ?hack to the address puts "Complete" buttons on the mission card */
+const HACK = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('hack')
+
+/** shows when the pointer is over its task (and always on touch screens, which cannot hover) */
+function HackButton({ id, label = 'Complete' }: { id?: string; label?: string }) {
+  if (!HACK) return null
+  return (
+    <button onClick={() => hackComplete(id)} className="shrink-0 rounded bg-fuchsia-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-fuchsia-500 focus-visible:opacity-100 pointer-coarse:opacity-100">
+      {label}
+    </button>
+  )
+}
 
 /** The mission card under the profile: what to do next, and pausing or resuming your own mission */
 export function StoryTracker() {
@@ -33,12 +46,13 @@ export function StoryTracker() {
 
   if (stage === 'new')
     return (
-      <div className={`${CARD} border border-amber-400/60 px-2.5 py-2`}>
+      <div className={`${CARD} group border border-amber-400/60 px-2.5 py-2`}>
         <div className="text-[9px] font-bold tracking-wide text-amber-300 uppercase">A mystery in town</div>
         <div className="mt-0.5 text-xs font-bold text-white">❗ Something has been found</div>
         <div className="mt-0.5 text-[11px] text-amber-100/80">
           Talk to <b>Nila</b> at the Old School Library (<b>?</b> on the map), or to the archaeologists at the Centre (<b>A</b>). Or just play until you are ready.
         </div>
+        <HackButton label="Complete" />
       </div>
     )
 
@@ -60,6 +74,12 @@ export function StoryTracker() {
 
   return (
     <div className={`${CARD} overflow-hidden border border-amber-500/20`}>
+      {HACK && (
+        <div className="group flex items-center justify-between bg-fuchsia-950/60 px-2.5 py-1 text-[9px] font-bold tracking-wide text-fuchsia-200 uppercase">
+          <span>Test mode</span>
+          <HackButton label={stage === 'active' ? 'Complete mission' : 'Complete this step'} />
+        </div>
+      )}
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 bg-slate-900/40 px-2.5 py-1.5 text-left">
         <span className="text-base leading-none">{ch.emoji}</span>
         <span className="min-w-0 flex-1">
@@ -80,7 +100,7 @@ export function StoryTracker() {
         ) : (
           <ul className="space-y-1 px-2.5 py-2">
             {prog.map(({ obj, have, need, done }) => (
-              <li key={obj.id} className="flex items-start gap-1.5 text-[11px] leading-tight">
+              <li key={obj.id} className="group flex items-start gap-1.5 text-[11px] leading-tight">
                 <span className={`mt-px ${done ? 'font-bold text-amber-400' : 'text-white/40'}`}>{done ? '✦' : '○'}</span>
                 <span className={`min-w-0 flex-1 ${done ? 'text-white/40 line-through' : 'text-white'}`}>
                   {obj.text}
@@ -91,6 +111,7 @@ export function StoryTracker() {
                   )}
                   {obj.where && !done && <span className="block text-[10px] text-amber-200/80">📍 {obj.where}</span>}
                 </span>
+                {!done && stage === 'active' && <HackButton id={obj.id} />}
               </li>
             ))}
           </ul>

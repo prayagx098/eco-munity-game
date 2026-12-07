@@ -34,15 +34,15 @@ interface MissionDef {
   coins: [number, number]
 }
 export const MISSION_POOL: MissionDef[] = [
-  { id: 'sort', emoji: '♻️', text: (n) => `Sort ${n} pieces of litter into the right bins`, stat: 'sorted', n: [5, 9], coins: [12, 20] },
+  { id: 'sort', emoji: '♻️', text: (n) => `Sort ${n} pieces of litter into the right bins`, stat: 'sorted', n: [2, 4], coins: [12, 20] },
   { id: 'plant', emoji: '🌳', text: (n) => `Plant ${n} tree${n > 1 ? 's' : ''} in the Pine Forest`, stat: 'trees', n: [1, 2], coins: [14, 22] },
-  { id: 'water', emoji: '💧', text: (n) => `Water the garden ${n} time${n > 1 ? 's' : ''}`, stat: 'watered', n: [1, 3], coins: [10, 18] },
+  { id: 'water', emoji: '💧', text: (n) => `Water the garden ${n} time${n > 1 ? 's' : ''}`, stat: 'watered', n: [1, 2], coins: [10, 18] },
   { id: 'lights', emoji: '💡', text: (n) => `Switch off ${n} wasted light${n > 1 ? 's' : ''}`, stat: 'lightsOff', n: [1, 2], coins: [10, 16] },
   { id: 'tap', emoji: '🔧', text: (n) => `Fix ${n} leaking tap${n > 1 ? 's' : ''}`, stat: 'tapsFixed', n: [1, 1], coins: [14, 18] },
-  { id: 'learn', emoji: '📚', text: (n) => `Learn something new ${n} time${n > 1 ? 's' : ''} at the Learning Corner`, stat: 'learned', n: [2, 3], coins: [12, 18] },
+  { id: 'learn', emoji: '📚', text: (n) => `Learn something new ${n} time${n > 1 ? 's' : ''} at the Learning Corner`, stat: 'learned', n: [1, 2], coins: [12, 18] },
   { id: 'compost', emoji: '🪱', text: (n) => `Turn the compost heap ${n} time${n > 1 ? 's' : ''}`, stat: 'turned', n: [1, 2], coins: [10, 16] },
   { id: 'ride', emoji: '🚲', text: (n) => `Ride a solar bike ${n} time${n > 1 ? 's' : ''}`, stat: 'rode', n: [1, 2], coins: [8, 14] },
-  { id: 'pond', emoji: '🦆', text: (n) => `Rescue ${n} piece${n > 1 ? 's' : ''} of litter from the pond`, stat: 'pondCleaned', n: [1, 3], coins: [12, 20] },
+  { id: 'pond', emoji: '🦆', text: (n) => `Rescue ${n} piece${n > 1 ? 's' : ''} of litter from the pond`, stat: 'pondCleaned', n: [1, 1], coins: [12, 20] },
   { id: 'kind', emoji: '💬', text: (n) => `Say ${n} kind thing${n > 1 ? 's' : ''} to your neighbours`, stat: 'kindWords', n: [1, 2], coins: [8, 12] },
   { id: 'harvest', emoji: '🧺', text: (n) => `Harvest seeds from ${n} fully grown tree${n > 1 ? 's' : ''}`, stat: 'harvested', n: [1, 1], coins: [14, 18] },
 ]

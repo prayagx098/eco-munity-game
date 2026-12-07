@@ -27,7 +27,8 @@ const WINDOW = 0.92
 function Drum({ letters, at, x, live, onTap }: { letters: string[]; at: number; x: number; live: boolean; onTap: () => void }) {
   const step = (Math.PI * 2) / letters.length
   const angle = useWheelAngle(at, letters.length, step)
-  const ref = useGlideTo(() => ({ rx: angle }), 10)
+  // turning the drum by -angle brings letter `at` into the window (+angle would show a different one from the panel)
+  const ref = useGlideTo(() => ({ rx: -angle }), 10)
   return (
     <Tap on={live} onTap={onTap} position={[x, 0, 0]} lift={0.06}>
       <group ref={ref}>
