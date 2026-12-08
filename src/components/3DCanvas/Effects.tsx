@@ -53,9 +53,15 @@ export function Fireflies() {
   if (!night) return null
   return (
     <>
-      <Twinkles position={[20, 1.5, -20]} count={50} scale={[16, 3, 16]} color="#fef08a" />
-      <Twinkles position={[0, 1.5, 41]} count={60} scale={[60, 3, 6]} color="#fef08a" />
-      <Twinkles position={[36, 1.5, -36]} count={40} scale={[14, 3, 14]} color="#fef08a" />
+      <Twinkles position={[20, 1.5, -20]} count={50} scale={[16, 3, 16]} color="#fef08a" size={0.18} />
+      <Twinkles position={[0, 1.5, 41]} count={60} scale={[60, 3, 6]} color="#fef08a" size={0.18} />
+      <Twinkles position={[36, 1.5, -36]} count={40} scale={[14, 3, 14]} color="#fef08a" size={0.18} />
+      {/* the Ancient Valley */}
+      {[[-45, 115], [40, 130], [0, 175], [-65, 170], [65, 180]].map(([x, z]) => (
+        <Near key={`${x},${z}`} x={x} z={z} r={90}>
+          <Twinkles position={[x, 1.8, z]} count={45} scale={[28, 3.5, 24]} color="#d9f99d" size={0.18} />
+        </Near>
+      ))}
     </>
   )
 }

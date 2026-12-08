@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import type { Group } from 'three'
+import type { Group, Mesh } from 'three'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useGame } from '../../state/gameStore'
 import { act, hostNpcs, lastBellRing, npcPositions, player } from '../../state/sceneRegistry'
@@ -42,6 +42,8 @@ function shade(hex: string, f: number) {
 export interface MinifigAnim {
   speed: number
   armsUp?: boolean
+  /** celebrating: both arms up and a big grin */
+  cheer?: boolean
   wave?: boolean
   /** chatting: little hand gestures and head bobs */
   talk?: boolean
@@ -220,6 +222,7 @@ export function Minifig({ shirt, pants, hair, anim, longHair, shirt2, shirtId, p
   const root = useRef<Group>(null)
   const head = useRef<Group>(null)
   const eyes = useRef<Group>(null)
+  const mouth = useRef<Mesh>(null)
   const blinkAt = useRef(1 + Math.random() * 3)
   const seed = useRef(Math.random() * 100)
   const blend = useRef({ lean: 0, aL: 0, aR: 0, w: 0 })
@@ -326,6 +329,11 @@ export function Minifig({ shirt, pants, hair, anim, longHair, shirt2, shirtId, p
       nod = Math.sin(t * 6) * 0.05
       lean = 0.03
     }
+    if (a.cheer) {
+      aL = -Math.PI * 0.92 + Math.sin(t * 11) * 0.3
+      aR = -Math.PI * 0.92 - Math.sin(t * 11) * 0.3
+    }
+    if (mouth.current) mouth.current.scale.setScalar(a.cheer ? 1.45 : 1)
     // blend smoothly into / out of a gesture
     const b = blend.current
     const target = a.act ? actPose(a.act.kind, a.act.p, t) : null
@@ -621,7 +629,7 @@ export function Minifig({ shirt, pants, hair, anim, longHair, shirt2, shirtId, p
                   <meshBasicMaterial color={hairDark} />
                 </mesh>
               ))}
-              <mesh position={[0, 1.15, 0.196]} rotation={[0, 0, Math.PI]}>
+              <mesh ref={mouth} position={[0, 1.15, 0.196]} rotation={[0, 0, Math.PI]}>
                 <torusGeometry args={[0.07, 0.0125, 8, 20, Math.PI]} />
                 <meshBasicMaterial color="#7a2e2e" />
               </mesh>

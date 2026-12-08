@@ -194,7 +194,7 @@ export function Twinkles({ position = [0, 0, 0], scale = [4, 2, 4], count = 20, 
     mesh.current.instanceMatrix.needsUpdate = true
   })
   return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, count]} position={position}>
+    <instancedMesh ref={mesh} args={[undefined, undefined, count]} position={position} frustumCulled={false}>
       <octahedronGeometry args={[0.1, 0]} />
       <meshBasicMaterial color={color} transparent opacity={0.9} toneMapped={false} />
     </instancedMesh>

@@ -65,6 +65,8 @@ export function Player() {
   const jumpVy = useRef(0)
   const isGrounded = useRef(true)
   const squash = useRef(1)
+  // a little celebration after each finished mission
+  const party = useRef({ done: -1, waiting: false, left: 0 })
   const lean = useRef(0)
   const pitch = useRef(0)
   const prevSpeed = useRef(0)
@@ -248,6 +250,18 @@ export function Player() {
         if (view.mode !== 'iso') view.yaw = player.heading
       }
     }
+    const pt = party.current
+    const done = useStory.getState().completed.length
+    if (done === pt.done + 1 && pt.done >= 0) pt.waiting = true
+    pt.done = done
+    // wait until the story talk is over, so the player can see it
+    if (pt.waiting && canMove && !player.vehicle) {
+      pt.waiting = false
+      pt.left = 2.4
+      for (const color of ['#fde047', '#f472b6', '#67e8f9', '#86efac']) emitBurst({ x: player.x, z: player.z, y: 1.4, color, n: 8, spread: 1.6, size: 0.04 })
+    }
+    pt.left = player.moving || player.vehicle ? 0 : Math.max(0, pt.left - dt)
+    anim.current.cheer = pt.left > 0
     anim.current.talk = !!s.bubbles['you'] || conversation.mode === 'phone'
     const speedTarget = player.vehicle ? Math.min(1.2, Math.abs(player.vspeed) / 6) : player.moving ? (player.running ? 1.6 : 1) : 0
     anim.current.speed += (speedTarget - anim.current.speed) * Math.min(1, dt * 10)

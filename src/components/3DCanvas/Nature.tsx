@@ -6,6 +6,7 @@ import { usePreset } from '../../state/settings'
 import { useGame, getTownEcoStatus } from '../../state/gameStore'
 import { NO_GRASS, PATHS, POND, RIVER, ROAD_W, ROAD_X, ROADS_EW, WALK_W, WORLD_HALF, ROAD_SOUTH, collides } from '../../state/world'
 import { seeded } from './Weather'
+import { healed } from './Alive'
 import { getTexture } from './textures'
 
 /** Shared uniforms so one update per frame animates every swaying thing */
@@ -24,7 +25,8 @@ export function NatureClock() {
     natureUniforms.uDir.value.set(Math.cos(env.windDir), Math.sin(env.windDir))
     const stats = useGame.getState().stats
     const eco = getTownEcoStatus(stats)
-    natureUniforms.uEcoClarity.value = eco.waterClarity
+    // the water starts a little cloudy and clears as the story's missions are finished
+    natureUniforms.uEcoClarity.value = THREE.MathUtils.lerp(eco.waterClarity * 0.6, 1, healed())
   })
   return null
 }

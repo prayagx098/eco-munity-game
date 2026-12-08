@@ -15,6 +15,7 @@ import { RemotePlayers } from './RemotePlayers'
 import { Birds, ChimneySmoke, CloudShadows, EnvDriver, FootPuffs, Puddles, Rain, WindLeaves } from './Weather'
 import { Grass, NatureClock } from './Nature'
 import { Ground } from './Ground'
+import { HealingLand, PickupSparkles } from './Alive'
 import {
   Benches,
   CommunityGarden,
@@ -558,6 +559,8 @@ export function GameCanvas() {
       <Sky />
       <Outskirts />
       <Ground />
+      <HealingLand />
+      <PickupSparkles />
       <Roads />
       <PathKerbs />
       <Grass />

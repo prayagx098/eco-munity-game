@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
-import type { Group, Mesh } from 'three'
+import type { Group, MeshBasicMaterial, Mesh } from 'three'
 import { getTownEcoStatus, useGame } from '../../state/gameStore'
 import { bodies, companionPos, duckFeeds, fetchStick, player, remotePlayers } from '../../state/sceneRegistry'
 import { outOfSight } from '../../state/others'
@@ -881,6 +881,29 @@ function FlyingGull({ cx, cz, r, h, speed, phase }: { cx: number; cz: number; r:
   )
 }
 
+/** Rings spreading on the water */
+function Ripples({ phase = 0 }: { phase?: number }) {
+  const rings = useRef<(Mesh | null)[]>([])
+  useFrame(({ clock }) => {
+    rings.current.forEach((m, i) => {
+      if (!m) return
+      const w = (clock.elapsedTime * 0.7 + phase + i / 2) % 1
+      m.scale.setScalar(0.5 + w * 1.6)
+      ;(m.material as MeshBasicMaterial).opacity = (1 - w) * 0.55
+    })
+  })
+  return (
+    <>
+      {[0, 1].map((i) => (
+        <mesh key={i} ref={(m) => void (rings.current[i] = m)} position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.4, 0.48, 28]} />
+          <meshBasicMaterial color="#e0f2fe" transparent depthWrite={false} />
+        </mesh>
+      ))}
+    </>
+  )
+}
+
 /** Ducks paddling in circles around the pond (gather and eat when fed seeds) */
 function SwimmingDuck({ r, speed, offset }: { r: number; speed: number; offset: number }) {
   const ref = useRef<Group>(null)
@@ -912,6 +935,7 @@ function SwimmingDuck({ r, speed, offset }: { r: number; speed: number; offset: 
   return (
     <group ref={ref}>
       <Duck />
+      <Ripples phase={offset} />
     </group>
   )
 }
@@ -988,9 +1012,19 @@ function PondDuckFeeds() {
 /** A fish that leaps out of the river now and then */
 function JumpingFish({ x }: { x: number }) {
   const ref = useRef<Group>(null)
+  const splash = useRef<Group>(null)
   useFrame(({ clock }) => {
     if (!ref.current) return
     const t = (clock.elapsedTime + x) % 5
+    if (splash.current) {
+      // rings left behind where it jumped out and where it dropped back in
+      splash.current.children.forEach((m, i) => {
+        const age = (t - i * 0.9) / 0.9
+        m.visible = age >= 0 && age < 1
+        m.scale.setScalar(0.3 + Math.max(0, age) * 2)
+        ;((m as Mesh).material as MeshBasicMaterial).opacity = Math.max(0, 1 - age) * 0.7
+      })
+    }
     const jumping = t < 0.9
     ref.current.visible = jumping
     if (jumping) {
@@ -1000,16 +1034,26 @@ function JumpingFish({ x }: { x: number }) {
     }
   })
   return (
-    <group ref={ref} rotation={[0, 0, 0]}>
-      <mesh scale={[1.4, 0.7, 0.45]}>
-        <sphereGeometry args={[0.2, 18, 14]} />
-        <Plastic color="#fb923c" />
-      </mesh>
-      <mesh position={[-0.3, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <coneGeometry args={[0.13, 0.2, 4]} />
-        <Plastic color="#f97316" />
-      </mesh>
-    </group>
+    <>
+      <group ref={ref}>
+        <mesh scale={[1.4, 0.7, 0.45]}>
+          <sphereGeometry args={[0.2, 18, 14]} />
+          <Plastic color="#fb923c" />
+        </mesh>
+        <mesh position={[-0.3, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <coneGeometry args={[0.13, 0.2, 4]} />
+          <Plastic color="#f97316" />
+        </mesh>
+      </group>
+      <group ref={splash} position={[0, 0.2, (RIVER.z0 + RIVER.z1) / 2 + Math.sin(x) * 1.5]}>
+        {[0, 1].map((i) => (
+          <mesh key={i} visible={false} position={[x + i * 1.4, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.34, 0.42, 24]} />
+            <meshBasicMaterial color="#e0f2fe" transparent depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </>
   )
 }
 
