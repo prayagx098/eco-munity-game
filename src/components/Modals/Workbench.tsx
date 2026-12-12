@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useGame } from '../../state/gameStore'
 import { GOOD_BY_ID, pickMaterials } from '../../state/goods'
-import { ACT_LABEL, COND_LABEL, PROJECTS, PROJECT_BY_ID, linkKey, runTests, type Act, type Cond, type Program, type ProjectDef, type Rule } from '../../state/projects'
+import { ACT_LABEL, COND_LABEL, PROJECTS, PROJECT_BY_ID, judgeWiring, linkKey, runTests, type Act, type Cond, type Program, type ProjectDef, type Rule } from '../../state/projects'
 
 const PW = 128
 const rows = (p: { l?: string[]; r?: string[] }) => Math.max(p.l?.length ?? 0, p.r?.length ?? 0, 1)
@@ -20,7 +20,7 @@ function Board({ def, links, setLinks, tried }: { def: ProjectDef; links: string
     }
     return m
   }, [def])
-  const need = new Set(def.links.map(([a, b]) => linkKey(a, b)))
+  const judged = judgeWiring(def, links)
   const toSvg = (e: React.PointerEvent) => {
     const el = svg.current!
     const pt = el.createSVGPoint()
@@ -70,14 +70,16 @@ function Board({ def, links, setLinks, tried }: { def: ProjectDef; links: string
         const pa = pos[a]
         const pb = pos[b]
         if (!pa || !pb) return null
-        const bad = tried && !need.has(k)
+        const bad = tried && judged.bad.has(k)
+        const role = judged.role(k)
+        const color = bad ? '#f43f5e' : role === '+' ? '#f87171' : role === '−' ? '#60a5fa' : '#fbbf24'
         const mx = (pa.x + pb.x) / 2
         const my = (pa.y + pb.y) / 2
         return (
           <g key={k}>
-            <path d={curve(pa, pb.x, pb.y, pb.side)} stroke={bad ? '#f43f5e' : '#fbbf24'} strokeWidth="3.5" strokeLinecap="round" fill="none" />
+            <path d={curve(pa, pb.x, pb.y, pb.side)} stroke={color} strokeWidth="3.5" strokeLinecap="round" fill="none" />
             <g onClick={() => setLinks(links.filter((x) => x !== k))} className="cursor-pointer">
-              <circle cx={mx} cy={my} r="9" fill="#0f172a" stroke={bad ? '#f43f5e' : '#fbbf24'} strokeWidth="2" />
+              <circle cx={mx} cy={my} r="9" fill="#0f172a" stroke={color} strokeWidth="2" />
               <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fill="#fca5a5" fontWeight="700">
                 ✕
               </text>
@@ -196,14 +198,13 @@ function Builder({ def, onBack, goShelf }: { def: ProjectDef; onBack: () => void
   const [done, setDone] = useState(false)
   const have = (ids: string[]) => ids.reduce((a, i) => a + (inv[i] ?? 0), 0)
   const mats = pickMaterials(def.needs, inv)
-  const need = def.links.map(([a, b]) => linkKey(a, b))
-  const missing = need.filter((k) => !links.includes(k))
-  const extra = links.filter((k) => !need.includes(k))
-  const wiredOk = missing.length === 0 && extra.length === 0
+  const judged = judgeWiring(def, links)
+  const missing = judged.missing
+  const extra = [...judged.bad]
+  const wiredOk = judged.ok
   const results = def.tests ? runTests(def, prog) : []
   const codeOk = !def.tests || results.every((r) => r.ok)
-  const nice = (k: string) => {
-    const [a, b] = k.split('~')
+  const nice = ([a, b]: [string, string]) => {
     const fmt = (t: string) => {
       const [pid, term] = t.split('.')
       return `${def.parts.find((p) => p.id === pid)?.name} ${term}`
@@ -282,7 +283,7 @@ function Builder({ def, onBack, goShelf }: { def: ProjectDef; onBack: () => void
 
       {cur === 'Wire it' && (
         <div className="space-y-3">
-          <div className="text-sm text-slate-600">Drag from one dot to another to lay a wire. Press the ✕ on a wire to remove it, or use Undo. Complete the loop so current can flow.</div>
+          <div className="text-sm text-slate-600">Drag from one dot to another to lay a wire. Press the ✕ on a wire to remove it, or use Undo. Complete the loop so current can flow. Wires are coloured by where they lead: red for the battery’s + side, blue for its − side. You can join to any point already connected to the battery, not just the battery itself.</div>
           <Board def={def} links={links} setLinks={(l) => { setLinks(l); setTried(false) }} tried={tried} />
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => { setLinks(links.slice(0, -1)); setTried(false) }} disabled={!links.length} className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200 disabled:opacity-40">
@@ -312,7 +313,7 @@ function Builder({ def, onBack, goShelf }: { def: ProjectDef; onBack: () => void
           )}
           {tried && (
             <div className={`rounded-xl p-3 text-sm ${wiredOk ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>
-              {wiredOk ? '✅ The circuit is complete! Current flows round the whole loop.' : `The circuit is not working yet. ${missing.length ? `${missing.length} connection${missing.length > 1 ? 's are' : ' is'} missing. ` : ''}${extra.length ? `${extra.length} wire${extra.length > 1 ? 's do' : ' does'} not belong (shown in red). ` : ''}`}
+              {wiredOk ? '✅ The circuit is complete! Current flows round the whole loop.' : `The circuit is not working yet. ${missing.length ? `${missing.length} part${missing.length > 1 ? 's are' : ' is'} not connected yet. ` : ''}${extra.length ? `${extra.length} wire${extra.length > 1 ? 's' : ''} join${extra.length > 1 ? '' : 's'} the wrong things together (shown in red). ` : ''}`}
               {!wiredOk && missing.length > 0 && hints >= def.hints.length && <div className="mt-1 text-xs text-slate-500">Try this one: {nice(missing[0])}</div>}
             </div>
           )}

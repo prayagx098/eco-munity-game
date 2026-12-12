@@ -264,6 +264,54 @@ export const PROJECT_BY_ID: Record<string, ProjectDef> = Object.fromEntries(PROJ
 
 export const linkKey = (a: string, b: string) => [a, b].sort().join('~')
 
+/**
+ * Checks the student's wires the way electricity sees them. Wires that meet at a terminal are one connected point (a "net"),
+ * so a wire may go to any point already joined to the battery's + (or −), not just to the battery itself. The circuit is right
+ * when every net the project needs is fully joined, and no wire joins two different nets (a short) or reaches a stray terminal.
+ */
+export function judgeWiring(def: ProjectDef, links: string[]) {
+  const group = (pairs: [string, string][]) => {
+    const up = new Map<string, string>()
+    const find = (t: string): string => {
+      const p = up.get(t) ?? t
+      return p === t ? t : (up.set(t, find(p)), up.get(t)!)
+    }
+    for (const [a, b] of pairs) up.set(find(a), find(b))
+    return find
+  }
+  const mine = links.map((k) => k.split('~') as [string, string])
+  const want = group(def.links)
+  const have = group(mine)
+  const needed = new Set(def.links.flat())
+  // which required net each of the student's joined groups belongs to
+  const owners = new Map<string, Set<string>>()
+  for (const [a, b] of mine)
+    for (const t of [a, b]) {
+      const set = owners.get(have(t)) ?? new Set<string>()
+      set.add(needed.has(t) ? want(t) : '?')
+      owners.set(have(t), set)
+    }
+  const bad = new Set(links.filter((k) => (owners.get(have(k.split('~')[0])) ?? new Set()).size > 1 || (owners.get(have(k.split('~')[0])) ?? new Set()).has('?')))
+  // pairs still to be joined: the terminals of a required net that are not yet in one group
+  const missing: [string, string][] = []
+  const nets = new Map<string, string[]>()
+  for (const t of needed) nets.set(want(t), [...(nets.get(want(t)) ?? []), t])
+  for (const terms of nets.values()) {
+    const first = terms.find((t) => /^(bat|sol)\./.test(t)) ?? terms[0]
+    for (const t of terms) if (t !== first && have(t) !== have(first)) missing.push([first, t])
+  }
+  // a wire that joins two terminals which were already joined is harmless, so it is not "extra"
+  return { ok: missing.length === 0 && bad.size === 0,
+    missing,
+    bad,
+    role: (k: string): '+' | '−' | 'signal' => {
+      const net = want(k.split('~')[0])
+      const supply = def.parts.filter((p) => !p.l && p.r?.includes('+') && p.r.includes('−')).flatMap((p) => ['+', '−'].map((t) => [`${p.id}.${t}`, t] as const))
+      return supply.find(([id]) => needed.has(id) && want(id) === net)?.[1] === '+' ? '+' : supply.find(([id]) => needed.has(id) && want(id) === net) ? '−' : 'signal'
+    },
+  }
+}
+
 /** run every test against a program */
 export function runTests(def: ProjectDef, prog: Program) {
   return (def.tests ?? []).map((t) => ({ test: t, got: evalRules(prog, t.s), ok: evalRules(prog, t.s) === t.expect }))
