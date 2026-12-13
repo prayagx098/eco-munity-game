@@ -13,6 +13,7 @@ import {
   BEACH,
   LEARNING_CORNER,
   CHEM_LAB,
+  MAKER_WORKSHOP,
   SEA,
   BIN_SLOTS,
   SCHOOL_BUILDING,
@@ -201,6 +202,7 @@ const MapStatic = memo(function MapStatic({ dot }: { dot: number }) {
         <rect x={SEA.x0} y={SEA.z0} width={SEA.x1 - SEA.x0} height={SEA.z1 - SEA.z0} fill="#3fa9e0" />
         {R(LEARNING_CORNER, '#b9773e')}
         {R(CHEM_LAB, '#0891b2')}
+        {R(MAKER_WORKSHOP, '#c2410c')}
         {/* road + paths */}
         <rect x={ROAD_X - ROAD_W / 2} y={-W} width={ROAD_W} height={W + ROAD_SOUTH} fill="#55565e" />
         {ROADS_EW.map((r) => (

@@ -1,6 +1,8 @@
 /** The invention bench must behave like real circuits */
 import { advice, analyse, projectDef, encodeCustom, running, wiringProgram, type FreePart } from '../src/state/freeBuild'
 import { linkKey } from '../src/state/projects'
+import { measure, solve } from '../src/state/circuit'
+import { FAULTS, fixed } from '../src/state/fixit'
 
 const parts = (...goods: string[]): FreePart[] => goods.map((good) => ({ id: good, good }))
 const wires = (...w: string[]) => w.map((x) => linkKey(...(x.split(' ') as [string, string])))
@@ -31,6 +33,26 @@ const saved = encodeCustom('fan', 'My | fan', ['battery', 'motor'])
 const def = projectDef(saved)
 check('an invention can be read back', def?.name === 'My  fan' && def.parts.length === 2 && def.look === 'fan')
 check('an unknown shape is ignored', projectDef('custom|nope|x|led') === undefined)
+
+const two = parts('battery', 'bulb').concat({ id: 'bulb2', good: 'bulb' })
+const series = measure(two, wires('battery.+ bulb.+', 'bulb.− bulb2.+', 'bulb2.− battery.−'), {})
+const side = measure(two, wires('battery.+ bulb.+', 'battery.+ bulb2.+', 'bulb.− battery.−', 'bulb2.− battery.−'), {})
+check('bulbs in series are dim', series.bulb.level < 0.3 && series.bulb.level > 0.2 && Math.abs(series.bulb.volts - series.bulb2.volts) < 0.01)
+check('bulbs side by side are bright', side.bulb.level > 0.85 && side.bulb2.level > 0.85)
+check('a bare LED takes too much', measure(parts('battery', 'led'), wires('battery.+ led.+', 'led.− battery.−'), {}).led.over)
+const safe = measure(parts('battery', 'led', 'resistor'), wires('battery.+ resistor.a', 'resistor.b led.+', 'led.− battery.−'), {})
+check('a resistor protects the LED', !safe.led.over && safe.led.level > 0.6)
+check('a backwards LED carries nothing', measure(parts('battery', 'led'), wires('battery.+ led.−', 'led.+ battery.−'), {}).led.amps < 1)
+check('an open switch carries nothing', measure(loop, loopWires, {}).led.amps < 1)
+
+const one = measure(parts('battery', 'bulb'), wires('battery.+ bulb.+', 'bulb.− battery.−'), {})
+check('two bulbs side by side draw more than one', side.battery.amps > one.battery.amps * 1.6 && series.battery.amps < one.battery.amps * 0.6)
+const flow = solve(parts('battery', 'bulb'), wires('battery.+ bulb.+', 'bulb.− battery.−'), {}).flows
+check('current runs from + round to −', flow[linkKey('battery.+', 'bulb.+')] * (linkKey('battery.+', 'bulb.+').startsWith('battery') ? 1 : -1) > 100)
+for (const f of FAULTS) {
+  check(`${f.id} arrives broken`, !fixed(f, f.wires))
+  check(`${f.id} can be repaired`, fixed(f, f.answer))
+}
 
 console.log(problems.length ? problems.join('\n') : 'the invention bench behaves')
 process.exit(problems.length ? 1 : 0)

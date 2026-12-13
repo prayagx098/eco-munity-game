@@ -15,7 +15,7 @@ import {
   type TaskKind,
   type TrashType,
 } from './gameData'
-import { BIN_SLOTS, HEAPS, LAB_BENCH, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, GUIDES, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
+import { BIN_SLOTS, HEAPS, LAB_BENCH, WORK_BENCH, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, GUIDES, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
 import { isGrown, makeRoomForTrees } from './forest'
 import { useMeta } from './meta'
 import { conversation, act, ball, binSparkleState, companionPos, dress, duckFeeds, emitBurst, fetchStick, lastBellRing, npcPositions, player, remotePlayers, wobbleBinState } from './sceneRegistry'
@@ -25,6 +25,7 @@ import { bridge } from './netBridge'
 import { sfx, type SfxName } from '../audio/audio'
 import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet, type Cat, type Wallet } from './shop'
 import { PROJECT_BY_ID, type Program } from './projects'
+import { FIX_COINS } from './fixit'
 import { projectDef } from './freeBuild'
 import { SITES, storySite } from './storySites'
 import { guideGate } from './guideGate'
@@ -126,7 +127,7 @@ export interface Weather {
   storm: boolean
 }
 
-export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle' | 'lab'
+export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle' | 'lab' | 'workshop'
 
 export interface FootballMatch {
   red: number
@@ -509,6 +510,8 @@ export interface GameState {
   buildProject: (def: string, prog: Program) => boolean
   /** put together a student's own invention from the parts in their backpack */
   buildCustom: (def: string, goods: string[], prog: Program) => boolean
+  /** a "Fix it" job put right, paid once */
+  fixCircuit: (id: string) => void
   placeProject: (id: string) => 'ok' | 'far' | 'full'
   takeProject: (id: string) => void
   dumpProject: (id: string) => void
@@ -517,6 +520,12 @@ export interface GameState {
   /** the Chemistry Research Centre's bench */
   labOpen: boolean
   setLab: (o: boolean) => void
+  /** the workbench in the Maker Workshop */
+  workshopOpen: boolean
+  setWorkshop: (o: boolean) => void
+  /** which page of the backpack is showing */
+  invTab: 'bag' | 'shelf'
+  setInvTab: (t: 'bag' | 'shelf') => void
   /** note a finished experiment; true (and coins) the first time only */
   labDiscover: (id: string) => boolean
   /** a right answer to the question after an experiment pays once */
@@ -693,6 +702,7 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
     for (const v of s.vehicles) add(dist(v.x, v.z), 2.2, { kind: 'ride', targetId: v.id, label: `Hop on the ${VEHICLES[v.kind].name}`, emoji: VEHICLES[v.kind].emoji, x: v.x, z: v.z })
     add(Math.hypot(ball.x - px, ball.z - pz), 1.7, { kind: 'kick', targetId: 'ball', label: 'Kick the football', emoji: '⚽', x: ball.x, z: ball.z })
     add(dist(LAB_BENCH[0], LAB_BENCH[1]), 3, { kind: 'lab', targetId: 'lab', label: 'Do an experiment', emoji: '🧪', x: LAB_BENCH[0], z: LAB_BENCH[1] })
+    add(dist(WORK_BENCH[0], WORK_BENCH[1]), 3, { kind: 'workshop', targetId: 'workshop', label: 'Use the workbench', emoji: '🔧', x: WORK_BENCH[0], z: WORK_BENCH[1] })
     add(dist(LEARNING_BOARD[0], LEARNING_BOARD[1]), 2.4, { kind: 'look', targetId: 'board', label: 'Learn something new', emoji: '💡', x: LEARNING_BOARD[0], z: LEARNING_BOARD[1] })
     for (const n of STATIC_NPCS) {
       add(dist(n.x, n.z), 2.3, { kind: 'talk', targetId: n.id, label: `Talk to ${n.name}`, emoji: '💬', x: n.x, z: n.z })
@@ -951,6 +961,10 @@ export const useGame = create<GameState>()((set, get) => {
     binOpen: false,
     labOpen: false,
     setLab: (o) => set({ labOpen: o }),
+    workshopOpen: false,
+    setWorkshop: (o) => set({ workshopOpen: o }),
+    invTab: 'bag',
+    setInvTab: (t) => set({ invTab: t }),
     labQuiz: (id) => {
       const w = get().wallet
       const key = `quiz:${id}`
@@ -1311,6 +1325,16 @@ export const useGame = create<GameState>()((set, get) => {
       }
       return true
     },
+    fixCircuit: (id) => {
+      const w = get().wallet
+      const key = `fix:${id}`
+      if (w.built.includes(key)) return
+      const wallet = { ...w, coins: w.coins + FIX_COINS, built: [...w.built, key] }
+      set({ wallet })
+      saveWallet(wallet)
+      get().pushToast({ kind: 'good', emoji: '🔧', title: 'Circuit repaired', text: `+${FIX_COINS} coins` })
+    },
+
     buildCustom: (def, goods, prog) => {
       const d = projectDef(def)
       const w = get().wallet
@@ -1659,6 +1683,8 @@ export const useGame = create<GameState>()((set, get) => {
           return get().dispatch({ kind: 'tap', id: n.targetId })
         case 'lab':
           return set({ labOpen: true })
+        case 'workshop':
+          return set({ workshopOpen: true })
         case 'look':
           set({ quiz: Math.floor(Math.random() * QUIZ.length) })
           return get().dispatch({ kind: 'look' })

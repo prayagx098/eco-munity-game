@@ -9,9 +9,6 @@ import { PartArt, hasPartArt } from '../art/PartArt'
 import { ProjectArt } from '../art/ProjectArt'
 import { Icon } from '../UI/Icons'
 import { BagMeter, Shell } from './StoreModals'
-import { Workbench } from './Workbench'
-
-type Tab = 'bag' | 'bench' | 'shelf'
 
 function Shelf() {
   const projects = useGame((s) => s.wallet.projects)
@@ -20,7 +17,7 @@ function Shelf() {
   const dump = useGame((s) => s.dumpProject)
   const [sure, setSure] = useState<string | null>(null)
   const onPads = projects.filter((p) => p.pad !== null).length
-  if (!projects.length) return <div className="m-4 rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">No projects yet. Open the Workbench and build your first one!</div>
+  if (!projects.length) return <div className="m-4 rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">No projects yet. Walk to the Maker Workshop, across the north road, and build your first one!</div>
   return (
     <div className="space-y-3 p-4">
       <div className="text-xs text-slate-500">
@@ -87,7 +84,8 @@ export function InventoryModal() {
   const open = useGame((s) => s.invOpen)
   const setInv = useGame((s) => s.setInv)
   const w = useGame((s) => s.wallet)
-  const [tab, setTab] = useState<Tab>('bag')
+  const tab = useGame((s) => s.invTab)
+  const setTab = useGame((s) => s.setInvTab)
   const items = Object.entries(w.inv).filter(([, n]) => n > 0)
   const mate = useGame((s) => s.nearbyMate)
   const compassOn = useGame((s) => s.compassOn)
@@ -95,13 +93,12 @@ export function InventoryModal() {
   return (
     <AnimatePresence>
       {open && (
-        <Shell onClose={() => setInv(false)} title="Backpack, Workbench & Projects" sub="Gather parts · build projects · show them in the Maker Yard" wide screen={tab === 'bench'}>
+        <Shell onClose={() => setInv(false)} title="Backpack & Projects" sub="Gather parts · build at the Maker Workshop · show projects in the Maker Yard" wide>
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-2.5">
             <div className="flex gap-1">
               {(
                 [
                   ['bag', 'Materials'],
-                  ['bench', 'Workbench'],
                   ['shelf', `My projects${w.projects.length ? ` (${w.projects.length})` : ''}`],
                 ] as const
               ).map(([id, label]) => (
@@ -114,14 +111,14 @@ export function InventoryModal() {
               <BagMeter />
             </div>
           </div>
-          <div className={`min-h-0 flex-1 ${tab === 'bench' ? 'h-full overflow-hidden bg-slate-100' : 'overflow-y-auto'}`}>
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {tab === 'bag' && (
               <div className="space-y-3 p-4">
                 <div className="text-xs text-slate-500">
                   {packs.length ? `Backpacks you own: ${packs.map((b) => ITEM_BY_ID[b].name).join(', ')}.` : 'You only have your hands: 6 slots. Buy a backpack at counter 1 in the store.'} Spare parts you will not use can go in the <b>e-waste bin</b> at the Maker Yard.
                 </div>
                 {items.length === 0 ? (
-                  <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">Nothing here yet. Walk to the store, north-east of the plaza, and visit the counters.</div>
+                  <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">Nothing here yet. The store sells bags, books and toys; electronic parts are at counter 2 in the Maker Workshop.</div>
                 ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                     {items.map(([id, n]) => {
@@ -158,7 +155,6 @@ export function InventoryModal() {
                 )}
               </div>
             )}
-            {tab === 'bench' && <Workbench goShelf={() => setTab('shelf')} />}
             {tab === 'shelf' && <Shelf />}
           </div>
         </Shell>

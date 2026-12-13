@@ -3,8 +3,10 @@
  * (drag from one dot to another, or tap one and then the other). Used for the set projects and for free building.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { linkKey } from '../../state/projects'
+import type { Sim } from '../../state/circuit'
 import { PartArt } from '../art/PartArt'
 import { PartModel } from './PartModel'
 import { BENCH_Y, Studio, useAnchors, type Gesture, type StudioApi, type V3, type ViewId } from './Studio'
@@ -36,20 +38,43 @@ function terminal(p: BenchPart, at: Spot, side: 'l' | 'r', i: number): V3 {
   return [at.x + (side === 'l' ? -HALF : HALF), BENCH_Y + 0.05, at.z + (i - (n - 1) / 2) * 0.115]
 }
 
-function Wire({ a, b, color, glow, onPick, picked }: { a: V3; b: V3; color: string; glow?: boolean; onPick?: () => void; picked?: boolean }) {
+/** the little sparks of charge that run along a wire carrying current */
+function Current({ curve, milliamps }: { curve: THREE.QuadraticBezierCurve3; milliamps: number }) {
+  const g = useRef<THREE.Group>(null)
+  const phase = useRef(0)
+  const beads = Math.max(3, Math.round(curve.getLength() / 0.16))
+  useFrame((_, dt) => {
+    // more current, faster beads; the sign says which way round
+    phase.current += dt * Math.sign(milliamps) * THREE.MathUtils.clamp(Math.abs(milliamps) / 500, 0.08, 0.7)
+    g.current?.children.forEach((c, i) => curve.getPoint((((phase.current + i / beads) % 1) + 1) % 1, c.position))
+  })
+  return (
+    <group ref={g}>
+      {Array.from({ length: beads }, (_, i) => (
+        <mesh key={i}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshBasicMaterial color="#fffbe6" toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function Wire({ a, b, color, milliamps = 0, onPick, picked, faint, lift = 0 }: { a: V3; b: V3; color: string; milliamps?: number; onPick?: () => void; picked?: boolean; faint?: boolean; lift?: number }) {
   const [curve, key] = useMemo(() => {
     const from = new THREE.Vector3(...a)
     const to = new THREE.Vector3(...b)
     const mid = from.clone().add(to).multiplyScalar(0.5)
-    mid.y += 0.16 + from.distanceTo(to) * 0.14
-    return [new THREE.QuadraticBezierCurve3(from, mid, to), `${a}${b}`]
-  }, [a, b])
+    mid.y += 0.14 + from.distanceTo(to) * 0.12 + lift
+    return [new THREE.QuadraticBezierCurve3(from, mid, to), `${a}${b}${lift}`]
+  }, [a, b, lift])
   return (
     <group>
       <mesh castShadow key={key}>
-        <tubeGeometry args={[curve, 28, picked ? 0.022 : 0.014, 8, false]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow ? 0.9 : picked ? 0.5 : 0.12} />
+        <tubeGeometry args={[curve, 28, picked ? 0.024 : 0.013, 8, false]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={picked ? 0.8 : 0.22} roughness={0.35} transparent={faint} opacity={faint ? 0.45 : 1} />
       </mesh>
+      {Math.abs(milliamps) > 1 && <Current curve={curve} milliamps={milliamps} />}
       {onPick && (
         <mesh
           key={`hit${key}`}
@@ -62,6 +87,32 @@ function Wire({ a, b, color, glow, onPick, picked }: { a: V3; b: V3; color: stri
           <tubeGeometry args={[curve, 20, 0.05, 6, false]} />
         </mesh>
       )}
+    </group>
+  )
+}
+
+/** what a terminal is for: its colour on the bench and in the picture */
+const kindOf = (t: string) => (t === '+' || t === 'V+' || t === 'VCC' ? 'plus' : t === '−' || t === 'GND' ? 'minus' : t === 'a' || t === 'b' ? 'either' : 'signal')
+const POST = { plus: '#ef4444', minus: '#3b82f6', signal: '#f59e0b', either: '#cbd5e1' }
+const DOT = { plus: 'bg-rose-500 text-white', minus: 'bg-blue-600 text-white', signal: 'bg-amber-400 text-slate-900', either: 'bg-slate-100 text-slate-700' }
+
+/** the clip-on meter: a little yellow box with a red and a black lead */
+function Meter({ at, to }: { at: V3; to: V3[] }) {
+  return (
+    <group>
+      <group position={at}>
+        <mesh position={[0, 0.05, 0]} castShadow>
+          <boxGeometry args={[0.2, 0.09, 0.16]} />
+          <meshStandardMaterial color="#facc15" />
+        </mesh>
+        <mesh position={[0, 0.097, -0.02]}>
+          <boxGeometry args={[0.14, 0.006, 0.07]} />
+          <meshStandardMaterial color="#0f172a" emissive="#4ade80" emissiveIntensity={0.35} />
+        </mesh>
+      </group>
+      {to.slice(0, 2).map((end, i) => (
+        <Wire key={i} a={[at[0] + (i ? 0.06 : -0.06), at[1] + 0.08, at[2] + 0.04]} b={[end[0], end[1] + 0.02, end[2]]} color={i ? '#111827' : '#dc2626'} lift={0.08} />
+      ))}
     </group>
   )
 }
@@ -88,12 +139,16 @@ export interface BenchProps {
   /** a wire to suggest, drawn faintly */
   hint?: [string, string] | null
   action?: Gesture | null
+  /** what the circuit is really doing: brightness, current along each wire and meter readings */
+  sim?: Sim
+  /** buttons for under the bench, so nothing covers it */
+  bar?: ReactNode
   overlay?: ReactNode
   trayNote?: ReactNode
   className?: string
 }
 
-export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, live, blinking, colors, closed, onTap, tray, onPlace, onRemovePart, hint, action, overlay, trayNote, className = '' }: BenchProps) {
+export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, live, blinking, colors, closed, onTap, tray, onPlace, onRemovePart, hint, action, sim, bar, overlay, trayNote, className = '' }: BenchProps) {
   const [view, setView] = useState<ViewId>('top')
   const api = useRef<StudioApi | null>(null)
   const anchors = useAnchors()
@@ -102,6 +157,9 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
   const [pull, setPull] = useState<{ from: string; to: V3 } | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const [ghost, setGhost] = useState<{ good: string; x: number; y: number } | null>(null)
+  const [metering, setMetering] = useState(false)
+  const [probe, setProbe] = useState<string | null>(null)
+  const [named, setNamed] = useState<string | null>(null)
 
   const placed = parts.filter((p) => spots[p.id])
   const terms = new Map<string, V3>()
@@ -114,11 +172,16 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
     })
     .filter((w): w is { k: string; a: V3; b: V3 } => !!w.a && !!w.b)
 
+  const probed = metering ? placed.find((p) => p.id === probe) : undefined
+  const reading = probed && sim?.readings[probed.id]
+  const meterAt: V3 | null = probed ? [THREE.MathUtils.clamp(spots[probed.id].x + 0.12, -1.5, 1.5), BENCH_Y, spots[probed.id].z > 0.5 ? spots[probed.id].z - 0.4 : spots[probed.id].z + 0.42] : null
+
   useEffect(() => {
     const points = anchors.current.points
     points.clear()
     for (const [id, v] of terms) points.set(id, v)
-    for (const p of placed) points.set(`name:${p.id}`, [spots[p.id].x, BENCH_Y, spots[p.id].z + 0.24])
+    for (const p of placed) points.set(`name:${p.id}`, [spots[p.id].x, BENCH_Y, spots[p.id].z + 0.22])
+    if (meterAt) points.set('meter', [meterAt[0], BENCH_Y, meterAt[2] + 0.28])
     for (const w of wires) if (w.k === picked) points.set('cut', [(w.a[0] + w.b[0]) / 2, BENCH_Y + 0.22, (w.a[2] + w.b[2]) / 2])
   })
   const anchor = (id: string) => (el: HTMLElement | null) => {
@@ -185,7 +248,12 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true
         if (hit && grab && moved) setSpot(id, clampSpot({ x: from.x + hit.x - grab.x, z: from.z + hit.z - grab.z }))
       },
-      () => !moved && onTap?.(id),
+      () => {
+        if (moved) return
+        // the meter clips on whatever it can measure; switches still switch
+        if (metering && sim?.readings[id]) setProbe(id)
+        else onTap?.(id)
+      },
     )
   }
 
@@ -221,10 +289,12 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
           <>
             {/* names and terminal dots, pinned over their places on the bench */}
             {placed.map((p) => (
-              <div key={p.id} ref={anchor(`name:${p.id}`)} className="pointer-events-none absolute top-0 left-0 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white">
-                {p.name}
-                {onRemovePart && (
-                  <button aria-label={`Take ${p.name} off the bench`} onClick={() => onRemovePart(p.id)} className="pointer-events-auto ml-1 text-slate-400 hover:text-rose-300">
+              <div key={p.id} ref={anchor(`name:${p.id}`)} className="pointer-events-none absolute top-0 left-0 flex items-center gap-1 whitespace-nowrap">
+                <button onClick={() => setNamed(named === p.id ? null : p.id)} className="pointer-events-auto rounded-md bg-slate-900/55 px-1.5 text-[9px] leading-4 font-bold text-slate-100">
+                  {p.name}
+                </button>
+                {onRemovePart && named === p.id && (
+                  <button aria-label={`Take ${p.name} off the bench`} onClick={() => (onRemovePart(p.id), setNamed(null))} className="pointer-events-auto rounded-md bg-rose-500 px-1.5 text-[10px] leading-4 font-extrabold text-white">
                     ✕
                   </button>
                 )}
@@ -232,8 +302,9 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
             ))}
             {[...terms.keys()].map((id) => {
               const t = id.slice(id.indexOf('.') + 1)
-              const plus = t === '+' || t === 'V+' || t === 'VCC'
-              const minus = t === '−' || t === 'GND'
+              const kind = kindOf(t)
+              const from = pull?.from ?? armed
+              const target = !!from && from.split('.')[0] !== id.split('.')[0]
               return (
                 <button
                   key={id}
@@ -241,12 +312,27 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
                   data-term={id}
                   aria-label={id}
                   onPointerDown={(e) => startWire(id, e)}
-                  className={`absolute top-0 left-0 flex h-6 min-w-6 touch-none items-center justify-center rounded-full border-[3px] px-0.5 text-[9px] font-extrabold shadow ${armed === id ? 'border-slate-900 bg-amber-300 text-slate-900 ring-4 ring-amber-200/70' : plus ? 'border-rose-500 bg-white text-rose-700' : minus ? 'border-blue-500 bg-white text-blue-700' : 'border-amber-500 bg-white text-amber-800'}`}
+                  className={`absolute top-0 left-0 flex h-6 min-w-6 touch-none items-center justify-center rounded-full border-2 border-white px-1 text-[10px] leading-none font-extrabold shadow-md ${DOT[kind]} ${armed === id ? 'ring-4 ring-amber-300' : target ? 'ring-2 ring-emerald-300' : ''}`}
                 >
-                  {t}
+                  {kind === 'either' ? '' : t}
                 </button>
               )
             })}
+            {probed && reading && (
+              <div ref={anchor('meter')} data-reading className="absolute top-0 left-0 w-44 rounded-xl border-2 border-amber-300 bg-slate-950/95 p-2 text-center text-white shadow-2xl">
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                  <span>Meter on {probed.name}</span>
+                  <button aria-label="Take the meter off" onClick={() => setProbe(null)} className="px-1 text-slate-300">
+                    ✕
+                  </button>
+                </div>
+                <div className="mt-0.5 flex justify-center gap-3 font-mono text-base font-extrabold text-emerald-300">
+                  <span>{reading.volts.toFixed(1)} V</span>
+                  <span>{Math.round(reading.amps)} mA</span>
+                </div>
+                <div className="text-[10px] leading-snug text-slate-300">{reading.over ? 'Too much! This part will burn out.' : probed.l.length === 0 ? 'Voltage and current this supply is giving' : 'Voltage across it · current through it'}</div>
+              </div>
+            )}
             {picked && (
               <button
                 ref={anchor('cut')}
@@ -274,24 +360,49 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
             <mesh position={[0, 0.12, 0]} visible={false}>
               <boxGeometry args={[0.36, 0.26, 0.34]} />
             </mesh>
-            <PartModel good={p.good} on={live.has(p.id)} blink={blinking?.has(p.id)} closed={closed?.[p.id]} color={colors?.[p.id]} />
+            <PartModel good={p.good} on={live.has(p.id)} blink={blinking?.has(p.id)} closed={closed?.[p.id]} color={colors?.[p.id]} level={sim?.readings[p.id]?.level || 1} over={sim?.readings[p.id]?.over} />
           </group>
         ))}
         {[...terms].map(([id, v]) => (
           <mesh key={id} position={[v[0], BENCH_Y + 0.025, v[2]]}>
-            <cylinderGeometry args={[0.03, 0.035, 0.05, 10]} />
-            <meshStandardMaterial color="#d4a017" metalness={0.8} roughness={0.3} />
+            <cylinderGeometry args={[0.032, 0.04, 0.05, 12]} />
+            <meshStandardMaterial color={POST[kindOf(id.slice(id.indexOf('.') + 1))]} metalness={0.5} roughness={0.35} />
           </mesh>
         ))}
         {wires.map((w) => (
-          <Wire key={w.k} a={w.a} b={w.b} color={wireColor(w.k)} glow={live.size > 0} picked={picked === w.k} onPick={() => setPicked(picked === w.k ? null : w.k)} />
+          <Wire key={w.k} a={w.a} b={w.b} color={wireColor(w.k)} milliamps={sim?.flows[w.k]} picked={picked === w.k} onPick={() => setPicked(picked === w.k ? null : w.k)} />
         ))}
         {pullFrom && <Wire a={pullFrom} b={pull!.to} color="#fde68a" />}
-        {suggest && <Wire a={terms.get(hint![0])!} b={terms.get(hint![1])!} color="#ffffff" />}
+        {suggest && <Wire a={terms.get(hint![0])!} b={terms.get(hint![1])!} color="#ffffff" faint />}
+        {probed && meterAt && <Meter at={meterAt} to={[...probed.l, ...probed.r].map((t) => terms.get(`${probed.id}.${t}`)!)} />}
       </Studio>
 
+      {/* what you can do, kept under the bench */}
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-slate-700 bg-slate-900 px-2 py-1.5">
+        {sim && (
+          <button data-meter aria-pressed={metering} onClick={() => (setMetering(!metering), setProbe(null))} className={`rounded-lg px-3 py-1.5 text-[11px] font-extrabold ${metering ? 'bg-amber-300 text-slate-900' : 'bg-slate-700 text-white'}`}>
+            {metering ? 'Meter on: tap a part' : 'Clip on the meter'}
+          </button>
+        )}
+        <div className="mr-auto hidden items-center gap-2.5 px-1 text-[10px] font-bold text-slate-400 sm:flex">
+          {(
+            [
+              ['bg-rose-500', '+'],
+              ['bg-blue-500', '−'],
+              ['bg-amber-400', 'signal'],
+            ] as const
+          ).map(([c, label]) => (
+            <span key={label} className="flex items-center gap-1">
+              <span className={`h-1 w-4 rounded-full ${c}`} />
+              {label}
+            </span>
+          ))}
+        </div>
+        {bar}
+      </div>
+
       {/* the parts tray */}
-      <div className="flex shrink-0 items-stretch gap-2 overflow-x-auto border-t border-slate-700 bg-slate-900 p-2" data-tray>
+      {(tray.length > 0 || trayNote) && <div className="flex shrink-0 items-stretch gap-2 overflow-x-auto border-t border-slate-700 bg-slate-900 p-2" data-tray>
         {tray.map((item) => (
           <button
             key={item.key}
@@ -306,7 +417,7 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
           </button>
         ))}
         <div className="flex min-w-40 flex-1 items-center px-2 text-xs font-semibold text-slate-400">{trayNote}</div>
-      </div>
+      </div>}
       {ghost && (
         <div className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 opacity-90 drop-shadow-xl" style={{ left: ghost.x, top: ghost.y }}>
           <PartArt good={ghost.good} size={72} />

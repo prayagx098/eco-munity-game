@@ -51,7 +51,7 @@ function Cameras({ view, focus, look, aside }: { view: ViewId; focus: V3; look: 
     const off = new THREE.Vector3(...p).sub(target)
     const s = look.current
     // narrow screens step back so the whole bench stays in view
-    const fit = view === 'close' || view === 'first' ? 1 : Math.max(1, 1.35 / (size.width / size.height))
+    const fit = view === 'close' || view === 'first' ? 1 : Math.max(1, 1.65 / (size.width / size.height))
     const sph = new THREE.Spherical().setFromVector3(off)
     let wantPos: THREE.Vector3
     if (view === 'first') {

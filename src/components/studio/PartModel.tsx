@@ -1,5 +1,5 @@
 /** Small 3D models of the electronic parts. `on` means it is working right now: it glows, spins or shakes. */
-import { useRef, type ReactNode } from 'react'
+import { createContext, useContext, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { Group, MeshStandardMaterial } from 'three'
 import type { V3 } from './Studio'
@@ -23,11 +23,15 @@ const Ball = ({ a, p, c, s }: { a: number; p: V3; c: string; s?: V3 }) => (
   </mesh>
 )
 
+/** how hard the part is working, 0…1: two bulbs in series really do look dim */
+const Power = createContext(1)
+
 /** something that lights up: brightens and throws a little light on the bench */
 function Glow({ on, color, children, blink }: { on: boolean; color: string; children: ReactNode; blink?: boolean }) {
   const mat = useRef<MeshStandardMaterial>(null)
+  const level = useContext(Power)
   useFrame(({ clock }) => {
-    if (mat.current) mat.current.emissiveIntensity = on && (!blink || Math.floor(clock.elapsedTime * 3) % 2 === 0) ? 2.4 : 0.06
+    if (mat.current) mat.current.emissiveIntensity = on && (!blink || Math.floor(clock.elapsedTime * 3) % 2 === 0) ? 0.1 + 2.3 * level ** 1.3 : 0.06
   })
   return (
     <>
@@ -35,7 +39,7 @@ function Glow({ on, color, children, blink }: { on: boolean; color: string; chil
         {children}
         <meshStandardMaterial ref={mat} color={color} emissive={color} transparent opacity={0.92} roughness={0.2} />
       </mesh>
-      {on && <pointLight color={color} intensity={0.9} distance={0.9} position={[0, 0.12, 0]} />}
+      {on && <pointLight color={color} intensity={1.1 * level ** 1.5} distance={0.9} position={[0, 0.12, 0]} />}
     </>
   )
 }
@@ -43,8 +47,9 @@ function Glow({ on, color, children, blink }: { on: boolean; color: string; chil
 function Spin({ on, speed = 14, axis = 'y', children, position }: { on: boolean; speed?: number; axis?: 'y' | 'z'; children: ReactNode; position?: V3 }) {
   const g = useRef<Group>(null)
   const v = useRef(0)
+  const level = useContext(Power)
   useFrame((_, dt) => {
-    v.current += ((on ? speed : 0) - v.current) * Math.min(1, dt * 3)
+    v.current += ((on ? speed * (0.2 + 0.8 * level) : 0) - v.current) * Math.min(1, dt * 3)
     if (g.current) g.current.rotation[axis] += v.current * dt
   })
   return (
@@ -84,7 +89,48 @@ function Shake({ on, children }: { on: boolean; children: ReactNode }) {
 
 const SENSOR_BOARD: Record<string, string> = { ldr: '#1e40af', pir: '#166534', temp: '#b91c1c', mic: '#7c2d12', smoke: '#1d4ed8', touch: '#be123c', rainsensor: '#b91c1c', soil: '#1e40af', windsensor: '#334155' }
 
-export function PartModel({ good, on = false, closed = false, blink = false, color }: { good: string; on?: boolean; closed?: boolean; blink?: boolean; color?: string }) {
+/** smoke and an angry flicker: this part is taking more than it can stand */
+function Smoke() {
+  const g = useRef<Group>(null)
+  useFrame(({ clock }) => {
+    g.current?.children.forEach((c, i) => {
+      const t = (clock.elapsedTime * 0.8 + i / 4) % 1
+      c.position.set(Math.sin((t + i) * 7) * 0.04, 0.26 + t * 0.34, 0)
+      c.scale.setScalar(0.4 + t)
+    })
+  })
+  return (
+    <group ref={g}>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i}>
+          <sphereGeometry args={[0.04, 8, 8]} />
+          <meshBasicMaterial color="#94a3b8" transparent opacity={0.45} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+interface PartProps {
+  good: string
+  on?: boolean
+  closed?: boolean
+  blink?: boolean
+  color?: string
+  level?: number
+  over?: boolean
+}
+
+export function PartModel({ level = 1, over, ...props }: PartProps) {
+  return (
+    <Power.Provider value={level}>
+      <Shape {...props} />
+      {over && <Smoke />}
+    </Power.Provider>
+  )
+}
+
+function Shape({ good, on = false, closed = false, blink = false, color }: Omit<PartProps, 'level' | 'over'>) {
   switch (good) {
     case 'battery':
       return (

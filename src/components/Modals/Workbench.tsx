@@ -5,6 +5,7 @@ import { PROJECTS, PROJECT_BY_ID, type ProjectDef } from '../../state/projects'
 import { PartArt } from '../art/PartArt'
 import { ProjectArt } from '../art/ProjectArt'
 import { Icon } from '../UI/Icons'
+import { FixStation } from './bench/FixStation'
 import { InventStation, ProjectStation } from './bench/Station'
 
 const LEVELS = [
@@ -58,6 +59,7 @@ export function Workbench({ goShelf }: { goShelf: () => void }) {
   const [find, setFind] = useState('')
   const inv = useGame((s) => s.wallet.inv)
   const built = useGame((s) => s.wallet.built)
+  if (id === 'fix') return <FixStation onBack={() => setId(null)} />
   if (id === 'invent') return <InventStation onBack={() => setId(null)} goShelf={goShelf} />
   if (id) {
     const at = PROJECTS.findIndex((p) => p.id === id)
@@ -103,6 +105,10 @@ export function Workbench({ goShelf }: { goShelf: () => void }) {
         <button data-invent onClick={() => setId('invent')} className="w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 p-3 text-left text-slate-900 shadow hover:brightness-110">
           <span className="block text-sm font-extrabold">Invent your own</span>
           <span className="block text-[11px] font-semibold opacity-80">Build anything with your parts</span>
+        </button>
+        <button data-fix onClick={() => setId('fix')} className="w-full rounded-xl bg-gradient-to-r from-rose-400 to-fuchsia-500 p-3 text-left text-white shadow hover:brightness-110">
+          <span className="block text-sm font-extrabold">Fix it</span>
+          <span className="block text-[11px] font-semibold opacity-90">Find the fault in a broken circuit</span>
         </button>
         <div className="flex gap-1 overflow-x-auto md:block md:space-y-1">
           {KINDS.map(([k, label]) => (

@@ -23,6 +23,7 @@ const QuizModal = lazy(() => import('../Modals/QuizModal').then((m) => ({ defaul
 const QuizBowlModal = lazy(() => import('../Modals/QuizBowlModal').then((m) => ({ default: m.QuizBowlModal })))
 const InventoryModal = lazy(() => import('../Modals/MakerModals').then((m) => ({ default: m.InventoryModal })))
 const LabModal = lazy(() => import('../Modals/LabModal').then((m) => ({ default: m.LabModal })))
+const WorkshopModal = lazy(() => import('../Modals/WorkshopModal').then((m) => ({ default: m.WorkshopModal })))
 const BinModal = lazy(() => import('../Modals/MakerModals').then((m) => ({ default: m.BinModal })))
 const SettingsPanel = lazy(() => import('../Modals/SettingsPanel').then((m) => ({ default: m.SettingsPanel })))
 
@@ -97,6 +98,7 @@ export function HUD() {
       <InventoryModal />
       <BinModal />
       <LabModal />
+      <WorkshopModal />
       <QuizModal />
       <QuizBowlModal />
       <HelpPopup />

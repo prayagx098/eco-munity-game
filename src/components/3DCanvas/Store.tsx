@@ -44,8 +44,7 @@ function Shelf({ position, rotation = 0, length = 4, hue = 0 }: { position: [num
   )
 }
 
-function Counter({ c }: { c: (typeof STORE_COUNTERS)[number] }) {
-  const z = STORE.z0 + 1.15
+export function Counter({ c, z = STORE.z0 + 1.15, standZ = STORE_COUNTER_Z }: { c: { x: number; color: string }; z?: number; standZ?: number }) {
   return (
     <group position={[c.x, 0, z]}>
       <Block position={[0, 0.55, 0]} size={[2.8, 1.1, 1.3]} color={c.color} />
@@ -57,7 +56,7 @@ function Counter({ c }: { c: (typeof STORE_COUNTERS)[number] }) {
       <Block position={[0.7, 1.3, 0.1]} size={[0.3, 0.26, 0.3]} color="#fb7185" />
       <Block position={[1.1, 1.3, -0.1]} size={[0.26, 0.26, 0.26]} color="#4ade80" />
       {/* glowing mat marks where to stand */}
-      <mesh position={[0, 0.14, STORE_COUNTER_Z - z]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.14, standZ - z]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[2.4, 1.2]} />
         <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={0.35} transparent opacity={0.45} />
       </mesh>
@@ -164,6 +163,7 @@ export function Store() {
         </group>
       ))}
       {/* shelves along the walls and a few display units */}
+      <Shelf position={[14, 0, STORE.z0 + 0.75]} length={3} hue={6} />
       <Shelf position={[CX, 0, STORE.z1 - 0.7]} rotation={Math.PI} length={10} hue={1} />
       <Shelf position={[STORE.x1 - 0.7, 0, CZ + 1.5]} rotation={-Math.PI / 2} length={5} hue={2} />
       <Shelf position={[STORE.x0 + 0.7, 0, STORE.z0 + 3.2]} rotation={Math.PI / 2} length={2.4} hue={3} />

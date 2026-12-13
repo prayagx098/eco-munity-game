@@ -8,6 +8,7 @@ import { sfx } from '../../../audio/audio'
 import { GOOD_BY_ID, pickMaterials, usedSlots } from '../../../state/goods'
 import { capacityOf } from '../../../state/shop'
 import { PROJECTS, judgeWiring, linkKey, evalRules, runTests, type Act, type Cond, type Program, type ProjectDef, type Scenario } from '../../../state/projects'
+import { solve } from '../../../state/circuit'
 import { BENCH_GOODS, LOADS, SENSORS, SHAPES, SWITCHES, advice, encodeCustom, partName, projectDef, running, terminalsOf, wiringProgram, type FreePart } from '../../../state/freeBuild'
 import { PROJECT_COINS } from '../../../state/earn'
 import type { Look } from '../../../state/looks'
@@ -82,7 +83,7 @@ function Senses({ conds, world, setWorld }: { conds: Cond[]; world: Scenario; se
 }
 const LABEL: Partial<Record<Cond, string>> = { dark: 'Night', bright: 'Day', near: 'Someone close', still: 'Nobody near', pressed: 'Button down', released: 'Button up', on: 'Switch on', offSwitch: 'Switch off', touched: 'Touching', untouched: 'Not touching', open: 'Door open', closed: 'Door shut', hot: 'Hot', cool: 'Cool', rain: 'Raining', noRain: 'No rain', drySoil: 'Soil dry', wetSoil: 'Soil damp', loud: 'Noisy', quiet: 'Quiet', full: 'Tank full', notFull: 'Tank not full', smoke: 'Smoke', clearAir: 'Clear air', windy: 'Windy', calm: 'Calm', timer: 'Timer tick', quietTimer: 'Timer resting' }
 
-const tool = 'rounded-lg bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-extrabold text-white shadow hover:bg-slate-900 disabled:opacity-35'
+const tool = 'rounded-lg bg-slate-700 px-2.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-slate-600 disabled:opacity-35'
 
 function Done({ def, prog, onShelf, onNext, again }: { def: ProjectDef; prog: Program; onShelf: () => void; onNext?: () => void; again?: string }) {
   return (
@@ -152,6 +153,8 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
   const senseOf = (good: string) => ({ ...SWITCHES, ...SENSORS })[good]?.sense
   const closed = Object.fromEntries(def.parts.filter((p) => p.good in SWITCHES).map((p) => [p.id, hasCode ? !!world[senseOf(p.good)!] : judged.ok]))
 
+  // current only shows once the circuit is right; parts the program is resting take none of it
+  const sim = judged.ok ? solve(def.parts.filter((p) => !(p.good in LOADS) || live.has(p.id)), links, closed, hasCode) : undefined
   const parts: BenchPart[] = def.parts.map((p) => ({ id: p.id, good: p.good, name: p.name, l: p.l ?? [], r: p.r ?? [] }))
   const tray: TrayItem[] = def.parts.filter((p) => !spots[p.id]).map((p) => ({ key: p.id, good: p.good, name: p.name }))
   const place = (id: string, at: Spot | null) => (sfx('plant'), setSpots((s) => ({ ...s, [id]: at ?? home[id] })))
@@ -257,24 +260,27 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
             onRemovePart={(id) => setSpots(({ [id]: _, ...rest }) => rest)}
             hint={ghost && !links.includes(linkKey(...ghost)) ? ghost : null}
             action={move}
-            trayNote={tray.length ? <button onClick={() => setSpots({ ...home, ...spots })} className="rounded-lg bg-slate-700 px-3 py-1.5 font-bold text-white">Lay them all out</button> : 'All parts are on the bench. Tap a part’s ✕ to put it back.'}
+            sim={sim}
+            bar={
+              <>
+                <button className={tool} disabled={!links.length} onClick={() => setLinks(links.slice(0, -1))}>
+                  ↶ Undo
+                </button>
+                <button className={tool} disabled={!links.length} onClick={() => (setLinks([]), setGhost(null))}>
+                  Clear
+                </button>
+                <button className={tool} disabled={judged.ok || !judged.missing.length} onClick={showWire}>
+                  Show me one wire
+                </button>
+                <button className={tool} onClick={() => setPanel('diagram')}>
+                  2D diagram
+                </button>
+              </>
+            }
+            trayNote={tray.length ? <button onClick={() => setSpots({ ...home, ...spots })} className="rounded-lg bg-slate-700 px-3 py-1.5 font-bold text-white">Lay them all out</button> : null}
             overlay={
               <>
                 <Banner {...status} />
-                <div className="absolute right-2 bottom-2 flex flex-wrap justify-end gap-1">
-                  <button className={tool} disabled={!links.length} onClick={() => setLinks(links.slice(0, -1))}>
-                    ↶ Undo
-                  </button>
-                  <button className={tool} disabled={!links.length} onClick={() => (setLinks([]), setGhost(null))}>
-                    Clear
-                  </button>
-                  <button className={tool} disabled={judged.ok || !judged.missing.length} onClick={showWire}>
-                    Show me one wire
-                  </button>
-                  <button className={tool} onClick={() => setPanel('diagram')}>
-                    2D diagram
-                  </button>
-                </div>
                 {judged.ok && hasCode && <Senses conds={def.conds ?? []} world={world} setWorld={setWorld} />}
                 {ready && (
                   <div className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center">
@@ -321,7 +327,7 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
               </ul>
               {short.length > 0 && (
                 <p className="mt-2 rounded-xl bg-slate-900 p-3 text-xs text-slate-200">
-                  Buy the missing parts at <b className="text-white">counter 2</b> in the store. You can practise the wiring{hasCode ? ' and code' : ''} now and buy later.
+                  Buy the missing parts at <b className="text-white">counter 2</b>, over on the other side of the workshop. You can practise the wiring{hasCode ? ' and code' : ''} now and buy later.
                   {usedSlots(inv) >= capacityOf(owned) - 2 && <span className="mt-1 block font-semibold text-rose-300">Your bag is nearly full. Counter 1 sells bigger backpacks.</span>}
                 </p>
               )}
@@ -361,8 +367,18 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
   // a plain circuit counts if some switch position makes it do something; a controller counts what is wired to it
   const outputs = probe.brain ? probe.direct.length + probe.driven.length : prog.rules.length
   const move = useGestures(links.length, working)
+  const sim = solve(parts.filter((p) => !probe.driven.includes(p.id) || probe.live.has(p.id)), links, closed, probe.brain)
   const basic = advice(parts, links)
-  const tip = probe.brain && probe.driven.length && !coded.rules.some((r) => r.when && r.then) ? { tone: 'info' as const, text: 'The controller is ready. Now program it: tell it when to act.' } : basic
+  const burning = parts.some((p) => sim.readings[p.id]?.over)
+  const dim = probe.direct.some((id) => sim.readings[id]?.level > 0 && sim.readings[id].level < 0.4)
+  const tip =
+    probe.brain && probe.driven.length && !coded.rules.some((r) => r.when && r.then)
+      ? { tone: 'info' as const, text: 'The controller is ready. Now program it: tell it when to act.' }
+      : burning && !probe.short
+        ? { tone: 'bad' as const, text: 'An LED is taking far too much current. Put a resistor in its loop before it burns out!' }
+        : dim
+          ? { tone: 'good' as const, text: 'It works, but dimly: parts in series share the voltage. Try giving each its own path.' }
+          : basic
 
   const used: Record<string, number> = {}
   for (const p of parts) used[p.good] = (used[p.good] ?? 0) + 1
@@ -421,7 +437,7 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
         <button data-finish disabled={!canBuild} onClick={() => setPanel('finish')} className={`w-full rounded-xl px-3 py-2.5 text-sm font-extrabold ${canBuild ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400'}`}>
           Finish my invention
         </button>
-        {!canBuild && <p className="text-[11px] leading-snug text-slate-500">{!outputs ? 'Make something light up, sound or move first.' : !rules.length ? 'Now give the controller at least one rule.' : 'You need to own these parts and a copper wire coil (counter 2).'}</p>}
+        {!canBuild && <p className="text-[11px] leading-snug text-slate-500">{!outputs ? 'Make something light up, sound or move first.' : !rules.length ? 'Now give the controller at least one rule.' : 'You need to own these parts and a copper wire coil (counter 2, in the workshop).'}</p>}
       </aside>
 
       <div className="relative flex min-h-[28rem] min-w-0 flex-1 flex-col lg:min-h-0">
@@ -448,18 +464,21 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
           onPlace={place}
           onRemovePart={remove}
           action={move}
-          trayNote={tray.length ? '' : parts.length ? 'That is every part you own.' : 'Your bag has no electronic parts yet. Buy some at counter 2, or tick “Practice with every part”.'}
+          sim={sim}
+          bar={
+            <>
+              <button className={tool} disabled={!links.length} onClick={() => setLinks(links.slice(0, -1))}>
+                ↶ Undo
+              </button>
+              <button className={tool} disabled={!parts.length} onClick={() => (setParts([]), setSpots({}), setLinks([]))}>
+                Clear bench
+              </button>
+            </>
+          }
+          trayNote={tray.length ? '' : parts.length ? 'That is every part you own.' : 'Your bag has no electronic parts yet. Buy some at counter 2 in the workshop, or tick “Practice with every part”.'}
           overlay={
             <>
               <Banner {...tip} />
-              <div className="absolute right-2 bottom-2 flex gap-1">
-                <button className={tool} disabled={!links.length} onClick={() => setLinks(links.slice(0, -1))}>
-                  ↶ Undo
-                </button>
-                <button className={tool} disabled={!parts.length} onClick={() => (setParts([]), setSpots({}), setLinks([]))}>
-                  Clear bench
-                </button>
-              </div>
               {probe.brain && <Senses conds={brainConds} world={world} setWorld={setWorld} />}
             </>
           }

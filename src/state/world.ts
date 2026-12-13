@@ -68,14 +68,13 @@ export const BRIDGE = { x0: -2.4, x1: 2.4 }
 export const SCHOOL_BUILDING = rect(0, -20.5, 18, 7)
 
 /**
- * The CYBERSQUARE Store: a big shop you can walk into. The door is on the west side; three counters stand
- * along the back (north) wall: 1 fashion & bags, 2 electronics & parts, 3 books & cool stuff.
+ * The CYBERSQUARE Store: a big shop you can walk into. The door is on the west side; two counters stand
+ * along the back (north) wall: 1 fashion & bags, 3 books & cool stuff. (Counter 2, electronics, is in the Maker Workshop.)
  */
 export const STORE: Rect = { x0: 6, x1: 22, z0: -41.5, z1: -31.5 }
 export const STORE_DOOR = { z0: -38, z1: -35 }
 export const STORE_COUNTERS = [
   { id: 1 as const, x: 10.5, name: 'Fashion & Bags', emoji: '👕', color: '#ec4899' },
-  { id: 2 as const, x: 14, name: 'Electronics & Parts', emoji: '🔌', color: '#2563eb' },
   { id: 3 as const, x: 17.5, name: 'Books & Cool Stuff', emoji: '📚', color: '#16a34a' },
 ]
 /** where you stand to use a counter (just in front of it) */
@@ -89,6 +88,8 @@ export const STORE_WALLS: Rect[] = [
   { x0: STORE.x0, x1: STORE.x0 + 0.4, z0: STORE_DOOR.z1, z1: STORE.z1 },
   // counters
   ...STORE_COUNTERS.map((c) => ({ x0: c.x - 1.4, x1: c.x + 1.4, z0: STORE.z0 + 0.4, z1: STORE.z0 + 1.9 })),
+  // the shelves between the two counters
+  { x0: 12.4, x1: 15.6, z0: STORE.z0 + 0.4, z1: STORE.z0 + 1.2 },
   // display shelves in the middle of the shop
   { x0: 9, x1: 12, z0: -34.9, z1: -34.2 },
   { x0: 15, x1: 18, z0: -34.9, z1: -34.2 },
@@ -288,11 +289,30 @@ export const LAB_WALLS: Rect[] = [
   { x0: CHEM_LAB.x0, x1: CHEM_LAB.x0 + 0.4, z0: CHEM_LAB.z0, z1: CHEM_LAB.z1 },
 ]
 
+/**
+ * The Maker Workshop, next door to the lab: the workbench for building circuits and the electronics parts counter.
+ * Its back and east walls are up; the front is open.
+ */
+export const MAKER_WORKSHOP = rect(39, -64, 14, 8)
+export const WORK_BENCH: XZ = [36.5, -63.6]
+/** counter 2: where it stands, and where you stand to use it */
+export const PARTS_COUNTER = { id: 2 as const, x: 42.5, z: -67, standZ: -65.2, name: 'Electronics & Parts', emoji: '🔌', color: '#2563eb' }
+export const PARTS_STAND: Rect = { x0: PARTS_COUNTER.x - 1.3, x1: PARTS_COUNTER.x + 1.3, z0: PARTS_COUNTER.standZ - 0.9, z1: PARTS_COUNTER.standZ + 0.9 }
+export const WORKSHOP_WALLS: Rect[] = [
+  { x0: MAKER_WORKSHOP.x0, x1: MAKER_WORKSHOP.x1, z0: MAKER_WORKSHOP.z0, z1: MAKER_WORKSHOP.z0 + 0.4 },
+  { x0: MAKER_WORKSHOP.x1 - 0.4, x1: MAKER_WORKSHOP.x1, z0: MAKER_WORKSHOP.z0, z1: MAKER_WORKSHOP.z1 },
+  // the bench, the counter and the shelves
+  rect(WORK_BENCH[0], -65.2, 5.4, 1.3),
+  { x0: PARTS_COUNTER.x - 1.4, x1: PARTS_COUNTER.x + 1.4, z0: PARTS_COUNTER.z - 0.7, z1: PARTS_COUNTER.z + 0.8 },
+  rect(33.6, -67.1, 2, 0.9),
+]
+
 /** Areas where grass tufts should not grow */
 export const NO_GRASS: Rect[] = [
   BEACH,
   LEARNING_CORNER,
   CHEM_LAB,
+  MAKER_WORKSHOP,
   { x0: -1.5, x1: 1.5, z0: -WORLD_HALF, z1: -24 },
   { x0: ROAD_X - ROAD_W / 2 - WALK_W - 0.3, x1: ROAD_X + ROAD_W / 2 + WALK_W + 0.3, z0: -WORLD_HALF, z1: ROAD_SOUTH },
   SCHOOL_BUILDING,
@@ -562,7 +582,7 @@ export const TREES: [number, number, number][] = TREES_ALL.filter(
     !(x > 9.5 && x < 30.5 && z > -30.5 && z < -10) &&
     !(x > SCHOOL_BUILDING.x0 - 1.5 && x < SCHOOL_BUILDING.x1 + 1.5 && z > SCHOOL_BUILDING.z0 - 1.5 && z < SCHOOL_BUILDING.z1 + 1.5) &&
     !(x > -10 && x < 10 && z < -53 && z > -74) &&
-    !(x > 11 && x < 31 && z < -53 && z > -72) &&
+    !(x > 11 && x < 48 && z < -53 && z > -72) &&
     !(x > 30 && x < 47 && z > -16 && z < -10) &&
     !(x > ECO_HUB.x0 - 3 && x < ECO_HUB.x1 + 3 && z > ECO_HUB.z0 - 3 && z < HUB_YARD.z1 + 3) &&
     !(x > STORE.x0 - 2.5 && x < STORE.x1 + 2.5 && z > STORE.z0 - 2.5 && z < MAKER_YARD.z1 + 2.5),
@@ -582,7 +602,7 @@ function marginTrees(): [number, number, number][] {
     if (z > RIVER.z0 - 2.5 && z < RIVER.z1 + 2.5) continue
     if (x > 53 && z > -25 && z < 31) continue // beach and sea
     if (Math.abs(x) < 12 && z < -53) continue // the Learning Centre and its forecourt
-    if (x > 11 && x < 31 && z < -53 && z > -72) continue // the Chemistry Research Centre
+    if (x > 11 && x < 48 && z < -53 && z > -72) continue // the lab and the workshop
     if (x > 30 && x < 47 && z > -16 && z < -10) continue // the wind farm
     if (x > ECO_HUB.x0 - 4 && x < ECO_HUB.x1 + 4 && z > ECO_HUB.z0 - 4 && z < HUB_YARD.z1 + 4) continue // the Eco Waste Hub
     if (inTownClearing(x, z) || out.some((t) => Math.hypot(t[0] - x, t[1] - z) < 3.2)) continue
@@ -594,8 +614,8 @@ TREES.push(...marginTrees())
 
 /** Trees are planted only in the Pine Forest, so they never take up room in the town or on roads */
 export const SAPLING_SPOTS: XZ[] = [
-  [34, -55], [38, -36], [44, -36], [50, -32], [46, -38], [52, -34], [48, -28],
-  [56, -40], [58, -54], [40, -56], [32, -54], [54, -56], [60, -30], [44, -58],
+  [52, -68], [38, -36], [44, -36], [50, -32], [46, -38], [52, -34], [48, -28],
+  [56, -40], [58, -54], [50, -60], [54, -46], [54, -56], [60, -30], [56, -64],
 ]
 
 export const COIN_SPOTS: XZ[] = [
@@ -773,6 +793,7 @@ export const ZONES: Zone[] = [
   { id: 'store', name: 'CYBERSQUARE Store', emoji: '🛍️', x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
   { id: 'beach', name: 'Sunset Beach', emoji: '🏖️', ...BEACH },
   { id: 'chemlab', name: 'Chemistry Research Centre', emoji: '🧪', x0: 12, x1: 30, z0: -71, z1: -52 },
+  { id: 'workshop', name: 'Maker Workshop', emoji: '🔧', x0: 30, x1: 48, z0: -71, z1: -52 },
   { id: 'learning', name: 'Learning Corner', emoji: '📚', x0: -20, x1: 28, z0: -WORLD_HALF, z1: -43 },
   { id: 'meadow', name: 'Butterfly Meadow', emoji: '🦋', x0: 14, x1: WORLD_HALF, z0: 46, z1: WORLD_HALF },
   { id: 'plaza', name: 'Town Plaza', emoji: '🏙️', x0: -10, x1: 10, z0: -7, z1: 7 },
@@ -844,6 +865,7 @@ export const PATHS: Rect[] = [
   { x0: 26, x1: 31, z0: 7, z1: 11 }, // farm bins
   LEARNING_FORECOURT, // paved forecourt
   { x0: CHEM_LAB.x0, x1: CHEM_LAB.x1, z0: CHEM_LAB.z0, z1: -53 }, // the chemistry lab and its yard
+  { x0: MAKER_WORKSHOP.x0, x1: MAKER_WORKSHOP.x1, z0: MAKER_WORKSHOP.z0, z1: -53 }, // the workshop and its yard
   { x0: LEARNING_CORNER.x0 - 0.5, x1: LEARNING_CORNER.x1 + 0.5, z0: LEARNING_CORNER.z0 - 0.5, z1: LEARNING_CORNER.z1 + 0.5 }, // learning corner deck
 ]
 
@@ -942,7 +964,7 @@ const PROP_RECTS: Rect[] = [
   thin(LEARNING_FORECOURT.x0 - 0.2, LEARNING_FORECOURT.x0 + 0.2, LEARNING_CORNER.z1, LEARNING_FRONT_Z + 0.2),
   thin(LEARNING_FORECOURT.x1 - 0.2, LEARNING_FORECOURT.x1 + 0.2, LEARNING_CORNER.z1, LEARNING_FRONT_Z + 0.2),
   ...LAB_WALLS,
-  ...LAB_FURNITURE,
+  ...LAB_FURNITURE, ...WORKSHOP_WALLS,
   // "road closed" barriers
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, -WORLD_HALF + 1.3, -WORLD_HALF + 1.5),
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, ROAD_SOUTH - 1.5, ROAD_SOUTH - 1.3),

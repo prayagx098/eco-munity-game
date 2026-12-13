@@ -43,6 +43,7 @@ export function useKeyboard() {
         else if (s.invOpen) s.setInv(false)
         else if (s.binOpen) s.setBin(false)
         else if (s.labOpen) s.setLab(false)
+        else if (s.workshopOpen) s.setWorkshop(false)
         else if (s.quiz !== null) s.closeQuiz()
         else if (useUI.getState().tasksOpen || useUI.getState().helpOpen) {
           useUI.getState().setTasks(false)
@@ -64,7 +65,7 @@ export function useKeyboard() {
       }
       if (e.repeat) return
       // the workshop and the lab have their own cameras
-      if (e.code === 'KeyV' && (s.invOpen || s.labOpen)) return
+      if (e.code === 'KeyV' && (s.invOpen || s.labOpen || s.workshopOpen)) return
       switch (e.code) {
         case 'KeyE':
           e.preventDefault()

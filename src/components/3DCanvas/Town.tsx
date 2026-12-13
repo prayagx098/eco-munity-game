@@ -3,6 +3,7 @@ import { InstancedTrees } from './InstancedTrees'
 import { InstancedFlowers } from './InstancedFlowers'
 import { LearningCentre } from './LearningCentre'
 import { ChemLab } from './ChemLab'
+import { MakerWorkshop } from './MakerWorkshop'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Group, Mesh } from 'three'
@@ -724,6 +725,7 @@ export function LearningCorner() {
     <>
       <LearningCentre />
       <ChemLab />
+      <MakerWorkshop />
     </>
   )
 }
