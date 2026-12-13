@@ -1,0 +1,17 @@
+/**
+ * What each maker project looks like: which gadget it is and the weather in its picture. The card pictures and the 3D
+ * models in the Maker Yard both read this, so what you see on the card is what you get on the pad.
+ */
+export type Scene = 'day' | 'night' | 'rain' | 'room' | 'garden' | 'sunset'
+
+export type Look =
+  | 'led' | 'torch' | 'street' | 'desk' | 'badge' | 'twin' | 'string' | 'porch' | 'beacon' | 'lighthouse' | 'bike' | 'fan' | 'mixer' | 'rover'
+  | 'doorbell' | 'alarm' | 'door' | 'tank' | 'fridge' | 'medicine' | 'oven' | 'welcome' | 'shelter' | 'greenhouse' | 'window' | 'feeder' | 'washing'
+  | 'turbine' | 'solar' | 'sprinkler' | 'pipe' | 'shower' | 'fish' | 'bin' | 'talkbin' | 'screen' | 'hush' | 'meter' | 'eco' | 'stretch' | 'crossing'
+  | 'flag' | 'station' | 'speaker' | 'quiz' | 'bird' | 'timer' | 'clock' | 'stage' | 'scarecrow' | 'barrier'
+
+export const LOOKS: Record<string, [Look, Scene]> = {
+  'first-circuit': ['led', 'room'], torch: ['torch', 'night'], 'switch-lamp': ['street', 'sunset'], 'desk-lamp': ['desk', 'room'], 'eco-fan': ['fan', 'day'], doorbell: ['doorbell', 'day'], 'coin-badge': ['badge', 'room'], 'wind-light': ['turbine', 'sunset'], 'crank-torch': ['torch', 'sunset'], 'door-buzzer': ['door', 'room'], 'tank-alarm': ['tank', 'day'], 'two-lamps': ['twin', 'room'], 'series-lights': ['string', 'sunset'], 'safety-press': ['fan', 'room'], 'two-doorbell': ['doorbell', 'sunset'], 'flash-buzz': ['alarm', 'room'], 'fan-light': ['fan', 'sunset'], 'smart-lamp': ['street', 'night'], 'porch-hello': ['porch', 'night'], 'heat-fan': ['fan', 'day'], 'rain-warn': ['alarm', 'rain'], 'smoke-alarm': ['alarm', 'room'], 'touch-light': ['desk', 'night'], 'noise-light': ['meter', 'room'], 'blink-beacon': ['beacon', 'night'],
+  'motion-light': ['porch', 'sunset'], 'solar-tracker': ['solar', 'day'], 'party-lights': ['string', 'night'], 'plant-waterer': ['sprinkler', 'garden'], 'cool-room': ['fan', 'room'], 'shop-gate': ['welcome', 'day'], 'rain-shelter': ['shelter', 'rain'], 'quiz-buzzer': ['quiz', 'room'], 'fridge-guard': ['fridge', 'room'], 'bin-full': ['flag', 'day'], 'tank-saver': ['tank', 'garden'], 'night-guard': ['alarm', 'night'], 'garage-light': ['porch', 'night'], 'wind-guard': ['barrier', 'sunset'], 'library-hush': ['hush', 'room'], 'morning-bird': ['bird', 'sunset'], 'pocket-shaker': ['timer', 'room'], greenhouse: ['greenhouse', 'day'], 'compost-turner': ['mixer', 'garden'], crossing: ['crossing', 'day'], 'bike-light': ['bike', 'night'], 'pet-feeder': ['feeder', 'garden'], 'leak-spotter': ['pipe', 'room'], 'cool-alert': ['alarm', 'sunset'], 'desk-reminder': ['stretch', 'room'],
+  'door-alarm': ['door', 'night'], 'street-pro': ['street', 'night'], 'auto-garden': ['sprinkler', 'garden'], 'climate-room': ['fan', 'room'], 'parking-gate': ['barrier', 'day'], 'fire-station': ['alarm', 'sunset'], 'flood-watch': ['tank', 'rain'], 'smart-blind': ['window', 'room'], 'weather-station': ['station', 'rain'], 'recycle-helper': ['bin', 'garden'], 'noise-monitor': ['meter', 'night'], lighthouse: ['lighthouse', 'night'], 'smart-bin': ['talkbin', 'day'], 'safety-oven': ['oven', 'room'], 'cold-chain': ['medicine', 'room'], 'dry-line': ['washing', 'rain'], 'rover-guard': ['rover', 'night'], 'game-show': ['stage', 'room'], 'fish-tank': ['fish', 'room'], 'eco-classroom': ['eco', 'room'], 'farm-guard': ['scarecrow', 'sunset'], 'smart-shower': ['shower', 'room'], 'wake-up': ['clock', 'sunset'], 'storm-shelter': ['shelter', 'rain'], 'green-home': ['porch', 'garden'],
+}

@@ -14,6 +14,7 @@
     "icons": "npx --yes vite-node scripts/build-icons.ts",
     "check:icons": "npx --yes vite-node scripts/check-icons.ts",
     "preview": "vite preview",
+    "check:freebuild": "npx --yes vite-node scripts/check-freebuild.ts",
     "check:lab": "npx --yes vite-node scripts/check-lab.ts"
   },
   "dependencies": {

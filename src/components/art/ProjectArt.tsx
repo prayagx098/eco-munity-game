@@ -1,4 +1,5 @@
 /** A picture of each project: the thing it makes, standing in the place it is used */
+import { LOOKS, type Scene } from '../../state/looks'
 import type { ReactNode } from 'react'
 import type { ProjectDef } from '../../state/projects'
 import { PartArt } from './PartArt'
@@ -504,15 +505,6 @@ const GADGETS = {
   ),
 } satisfies Record<string, ReactNode>
 
-type Scene = 'day' | 'night' | 'rain' | 'room' | 'garden' | 'sunset'
-type Pic = [keyof typeof GADGETS, Scene]
-
-const PICS: Record<string, Pic> = {
-  'first-circuit': ['led', 'room'], torch: ['torch', 'night'], 'switch-lamp': ['street', 'sunset'], 'desk-lamp': ['desk', 'room'], 'eco-fan': ['fan', 'day'], doorbell: ['doorbell', 'day'], 'coin-badge': ['badge', 'room'], 'wind-light': ['turbine', 'sunset'], 'crank-torch': ['torch', 'sunset'], 'door-buzzer': ['door', 'room'], 'tank-alarm': ['tank', 'day'], 'two-lamps': ['twin', 'room'], 'series-lights': ['string', 'sunset'], 'safety-press': ['fan', 'room'], 'two-doorbell': ['doorbell', 'sunset'], 'flash-buzz': ['alarm', 'room'], 'fan-light': ['fan', 'sunset'], 'smart-lamp': ['street', 'night'], 'porch-hello': ['porch', 'night'], 'heat-fan': ['fan', 'day'], 'rain-warn': ['alarm', 'rain'], 'smoke-alarm': ['alarm', 'room'], 'touch-light': ['desk', 'night'], 'noise-light': ['meter', 'room'], 'blink-beacon': ['beacon', 'night'],
-  'motion-light': ['porch', 'sunset'], 'solar-tracker': ['solar', 'day'], 'party-lights': ['string', 'night'], 'plant-waterer': ['sprinkler', 'garden'], 'cool-room': ['fan', 'room'], 'shop-gate': ['welcome', 'day'], 'rain-shelter': ['shelter', 'rain'], 'quiz-buzzer': ['quiz', 'room'], 'fridge-guard': ['fridge', 'room'], 'bin-full': ['flag', 'day'], 'tank-saver': ['tank', 'garden'], 'night-guard': ['alarm', 'night'], 'garage-light': ['porch', 'night'], 'wind-guard': ['barrier', 'sunset'], 'library-hush': ['hush', 'room'], 'morning-bird': ['bird', 'sunset'], 'pocket-shaker': ['timer', 'room'], greenhouse: ['greenhouse', 'day'], 'compost-turner': ['mixer', 'garden'], crossing: ['crossing', 'day'], 'bike-light': ['bike', 'night'], 'pet-feeder': ['feeder', 'garden'], 'leak-spotter': ['pipe', 'room'], 'cool-alert': ['alarm', 'sunset'], 'desk-reminder': ['stretch', 'room'],
-  'door-alarm': ['door', 'night'], 'street-pro': ['street', 'night'], 'auto-garden': ['sprinkler', 'garden'], 'climate-room': ['fan', 'room'], 'parking-gate': ['barrier', 'day'], 'fire-station': ['alarm', 'sunset'], 'flood-watch': ['tank', 'rain'], 'smart-blind': ['window', 'room'], 'weather-station': ['station', 'rain'], 'recycle-helper': ['bin', 'garden'], 'noise-monitor': ['meter', 'night'], lighthouse: ['lighthouse', 'night'], 'smart-bin': ['talkbin', 'day'], 'safety-oven': ['oven', 'room'], 'cold-chain': ['medicine', 'room'], 'dry-line': ['washing', 'rain'], 'rover-guard': ['rover', 'night'], 'game-show': ['stage', 'room'], 'fish-tank': ['fish', 'room'], 'eco-classroom': ['eco', 'room'], 'farm-guard': ['scarecrow', 'sunset'], 'smart-shower': ['shower', 'room'], 'wake-up': ['clock', 'sunset'], 'storm-shelter': ['shelter', 'rain'], 'green-home': ['porch', 'garden'],
-}
-
 const SKY: Record<Scene, [string, string]> = { day: ['#7dd3fc', '#e0f2fe'], night: ['#1e1b4b', '#4338ca'], rain: ['#64748b', '#cbd5e1'], room: ['#fef3c7', '#fde68a'], garden: ['#a7f3d0', '#ecfdf5'], sunset: ['#fb923c', '#fde68a'] }
 
 function Backdrop({ scene }: { scene: Scene }) {
@@ -549,7 +541,7 @@ function Backdrop({ scene }: { scene: Scene }) {
 }
 
 export function ProjectArt({ project: p, className }: { project: ProjectDef; className?: string }) {
-  const [gadget, scene] = PICS[p.id] ?? ['screen', 'day']
+  const [gadget, scene] = LOOKS[p.id] ?? [p.look ?? 'screen', 'day' as Scene]
   const id = `sky-${scene}`
   // the part that best says how it works, shown close up in the corner
   const star = ['magnet', 'level', 'soil', 'smoke', 'temp', 'rainsensor', 'mic', 'touch', 'pir', 'windsensor', 'button', 'switch', 'ldr', 'solar', 'windgen', 'crank', 'coincell', 'speaker', 'buzzer', 'motor', 'strip', 'bulb', 'led'].find((g) => p.needs.some((n) => n.ids[0] === g)) ?? 'battery'

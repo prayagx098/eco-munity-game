@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Group, Mesh } from 'three'
 import { REACTIVE, SUB, type Action, type Fx } from '../../state/lab'
+import { sfx } from '../../audio/audio'
 import { BENCH_Y, type V3 } from './Studio'
 
 export const BEAKER: V3 = [0, BENCH_Y, 0.14]
@@ -129,31 +130,102 @@ function Flame({ color, size = 1 }: { color: string; size?: number }) {
   )
 }
 
-/** a water-loving metal: a silver ball that skates about and slowly disappears */
-function Skater({ level, going, flame }: { level: number; going: boolean; flame?: string }) {
+/**
+ * A water-loving metal: a silver ball that skates about, hisses, catches fire (sodium after a moment, potassium at
+ * once, lithium not at all), spits sparks, shrinks and ends with a pop.
+ */
+function Skater({ level, going, flame, delay, trail }: { level: number; going: boolean; flame?: string; delay: number; trail?: boolean }) {
   const g = useRef<Group>(null)
+  const fire = useRef<Group>(null)
+  const sparks = useRef<Group>(null)
+  const pink = useRef<Group>(null)
+  const burst = useRef<Mesh>(null)
   const t = useRef(0)
+  const heard = useRef(0)
+  const dropped = useRef(0)
   useFrame((_, dt) => {
-    if (!g.current) return
+    const ball = g.current
+    if (!ball) return
     if (!going) {
       t.current = 0
-      g.current.position.set(0, level > 0 ? level + 0.02 : 0.05, 0)
-      g.current.scale.setScalar(1)
+      heard.current = 0
+      ball.visible = true
+      ball.position.set(0, level > 0 ? level + 0.02 : 0.05, 0)
+      ball.scale.setScalar(1)
       return
     }
     t.current += dt
     const p = t.current
-    g.current.position.set(Math.sin(p * 4.3) * R * 0.66, level + 0.025, Math.sin(p * 3.1 + 1) * R * 0.66)
-    g.current.scale.setScalar(Math.max(0.35, 1 - p / 12))
+    if (heard.current === 0) (heard.current = 1), sfx('fizz')
+    if (heard.current === 1 && flame && p > delay) (heard.current = 2), sfx('ignite')
+    if (heard.current < 3 && p > 9) (heard.current = 3), sfx('pop')
+    const speed = Math.min(1, p / 1.6)
+    const x = Math.sin(p * 4.3) * R * 0.66 * speed
+    const z = Math.sin(p * 3.1 + 1) * R * 0.66 * speed
+    const gone = p > 9
+    ball.position.set(x, level + 0.025 + (flame && p > delay ? Math.abs(Math.sin(p * 17)) * 0.018 : 0), z)
+    ball.scale.setScalar(Math.max(0.3, 1 - p / 12))
+    ball.visible = !gone
+    if (fire.current) fire.current.visible = !!flame && p > delay && !gone
+    if (sparks.current) {
+      sparks.current.visible = !!flame && p > delay && p < 9.6
+      sparks.current.children.forEach((c, i) => {
+        const f = (p * 1.9 + i / 18) % 1
+        const a = i * 2.4 + Math.floor(p * 1.9 + i / 18) * 1.7
+        const out = f * (p > 9 ? 0.75 : 0.34)
+        c.position.set(x + Math.cos(a) * out, level + 0.04 + f * 0.7 - f * f * 0.62, z + Math.sin(a) * out)
+        c.scale.setScalar(1 - f)
+      })
+    }
+    if (burst.current) {
+      const k = (p - 9) / 0.35
+      burst.current.visible = !!flame && k > 0 && k < 1
+      burst.current.position.set(x, level + 0.05, z)
+      burst.current.scale.setScalar(Math.max(0.01, k))
+      ;(burst.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - k)
+    }
+    // a pink trail where alkali has formed
+    if (pink.current && p < 9 && p > dropped.current * 0.28) {
+      const spot = pink.current.children[dropped.current % pink.current.children.length]
+      spot.position.set(x, level + 0.008, z)
+      spot.visible = true
+      dropped.current++
+    }
   })
   return (
-    <group ref={g}>
-      <mesh castShadow>
-        <dodecahedronGeometry args={[0.05]} />
-        <meshStandardMaterial color="#e4e4e7" metalness={0.85} roughness={0.25} />
+    <>
+      <group ref={g}>
+        <mesh castShadow>
+          <dodecahedronGeometry args={[0.05]} />
+          <meshStandardMaterial color="#e4e4e7" metalness={0.85} roughness={0.25} />
+        </mesh>
+        <group ref={fire} visible={false}>
+          {flame && <Flame color={flame} size={1.25} />}
+        </group>
+      </group>
+      <group ref={sparks} visible={false}>
+        {Array.from({ length: 18 }, (_, i) => (
+          <mesh key={i}>
+            <sphereGeometry args={[0.013, 6, 4]} />
+            <meshBasicMaterial color={i % 3 ? (flame ?? '#fbbf24') : '#ffffff'} />
+          </mesh>
+        ))}
+      </group>
+      <mesh ref={burst} visible={false}>
+        <sphereGeometry args={[0.3, 16, 12]} />
+        <meshBasicMaterial color={flame ?? '#ffffff'} transparent depthWrite={false} />
       </mesh>
-      {flame && going && <Flame color={flame} size={0.75} />}
-    </group>
+      {trail && (
+        <group ref={pink}>
+          {Array.from({ length: 26 }, (_, i) => (
+            <mesh key={i} visible={false} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.038, 12]} />
+              <meshBasicMaterial color="#ec4899" transparent opacity={0.75} />
+            </mesh>
+          ))}
+        </group>
+      )}
+    </>
   )
 }
 
@@ -473,7 +545,7 @@ export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, de
       {/* what is held in the flame is not lying in the beaker */}
       <Solids items={action === 'burn' ? [] : items} fx={fx} action={action} level={want} />
       {items.filter((i) => REACTIVE.includes(i)).map((i) => (
-        <Skater key={i} level={want} going={has('skate')} flame={has('flame') ? burning : undefined} />
+        <Skater key={`${i}-${has('skate')}`} level={want} going={has('skate')} flame={has('flame') ? burning : undefined} delay={i === 'sodium' ? 3.4 : 0.5} trail={items.includes('phenol')} />
       ))}
       {items.some((i) => REACTIVE.includes(i)) && (
         <mesh position={[0, 0.34, 0.36]}>
@@ -656,23 +728,6 @@ export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, de
         </mesh>
       </group>
 
-      {/* spare glassware */}
-      {[
-        [0.68, '#a855f7'],
-        [0.95, '#22c55e'],
-        [-0.82, '#f59e0b'],
-      ].map(([x, c]) => (
-        <group key={c} position={[x as number, 0, -0.08]}>
-          <mesh position={[0, 0.1, 0]}>
-            <coneGeometry args={[0.11, 0.2, 16]} />
-            <meshStandardMaterial color={c as string} transparent opacity={0.8} />
-          </mesh>
-          <mesh position={[0, 0.24, 0]}>
-            <cylinderGeometry args={[0.028, 0.034, 0.13, 10]} />
-            <meshStandardMaterial color="#e0f2fe" transparent opacity={0.55} />
-          </mesh>
-        </group>
-      ))}
       {pour && <Pouring key={pour.id} pour={pour} />}
     </group>
   )

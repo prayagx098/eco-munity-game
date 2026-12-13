@@ -25,6 +25,7 @@ import { bridge } from './netBridge'
 import { sfx, type SfxName } from '../audio/audio'
 import { ITEM_BY_ID, ROUND_BONUS, TASK_COINS, capacityOf, loadWallet, saveWallet, type Cat, type Wallet } from './shop'
 import { PROJECT_BY_ID, type Program } from './projects'
+import { projectDef } from './freeBuild'
 import { SITES, storySite } from './storySites'
 import { guideGate } from './guideGate'
 import { PROJECT_COINS, QUIZ_COIN, initEarning } from './earn'
@@ -506,6 +507,8 @@ export interface GameState {
   compassOn: boolean
   toggleCompass: () => void
   buildProject: (def: string, prog: Program) => boolean
+  /** put together a student's own invention from the parts in their backpack */
+  buildCustom: (def: string, goods: string[], prog: Program) => boolean
   placeProject: (id: string) => 'ok' | 'far' | 'full'
   takeProject: (id: string) => void
   dumpProject: (id: string) => void
@@ -1306,6 +1309,25 @@ export const useGame = create<GameState>()((set, get) => {
         set({ wallet: { ...get().wallet, built: [...get().wallet.built, def] } })
         get().addCoins(PROJECT_COINS[d.level] ?? 15, `First time building the ${d.name}!`)
       }
+      return true
+    },
+    buildCustom: (def, goods, prog) => {
+      const d = projectDef(def)
+      const w = get().wallet
+      const used = d && pickMaterials([...goods, 'wire'].map((id) => ({ ids: [id] })), w.inv)
+      if (!d || !used) return false
+      const inv = { ...w.inv }
+      for (const id of used) {
+        inv[id]--
+        if (inv[id] <= 0) delete inv[id]
+      }
+      const first = !w.built.includes('invention')
+      const wallet = { ...w, inv, projects: [...w.projects, { id: nid('proj'), def, pad: null, prog }], built: first ? [...w.built, 'invention'] : w.built }
+      saveWallet(wallet)
+      set({ wallet })
+      sfx('fanfare')
+      get().pushToast({ kind: 'good', emoji: '💡', title: `You invented: ${d.name}!`, text: d.fact })
+      if (first) get().addCoins(20, 'Your first invention!')
       return true
     },
     placeProject: (id) => {

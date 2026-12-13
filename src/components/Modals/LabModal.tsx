@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../../state/gameStore'
 import { sfx } from '../../audio/audio'
-import { ACTIONS, EXPERIMENTS, EXPERIMENT_COINS, GROUPS, REACTIVE, SUB, SUBSTANCES, colorOf, findExperiment, needsWasteJar, phOf, unsafe, unsafeMix, type Action, type Experiment, type Fx, type Substance } from '../../state/lab'
+import { ACTIONS, EXPERIMENTS, EXPERIMENT_COINS, GROUPS, REACTIVE, SUB, SUBSTANCES, colorOf, findExperiment, needsWasteJar, phOf, unsafe, unsafeMix, stagesOf, formulaOf, hazardOf, HAZARD_LABEL, type Hazard, type Action, type Experiment, type Fx, type Substance } from '../../state/lab'
 import { Icon } from '../UI/Icons'
 import { Jar, SafetyArt } from '../art/LabArt'
 import { BEAKER, Lab3D, STAND, type Pour } from '../studio/Lab3D'
-import { Studio, gesture, type Gesture, type ViewId } from '../studio/Studio'
+import { LabTools, TOOL_SPOTS } from '../studio/LabTools'
+import { BENCH_Y, Studio, gesture, useAnchors, type Gesture, type ViewId } from '../studio/Studio'
 
 const GEAR = [
   { id: 'goggles', name: 'Safety goggles', why: 'Protect your eyes from splashes.' },
@@ -17,6 +18,32 @@ const PH_COLORS = ['#dc2626', '#ef4444', '#f97316', '#fb923c', '#facc15', '#d9f9
 const FULL = 5
 
 let pours = 0
+const HAZARD_TONE: Record<Hazard, string> = { safe: 'bg-emerald-400', care: 'bg-amber-400', teacher: 'bg-rose-500' }
+
+/** a running commentary of what there is to see, one line at a time */
+function Observe({ exp }: { exp: Experiment }) {
+  const stages = stagesOf(exp)
+  const [shown, setShown] = useState(1)
+  useEffect(() => {
+    const timers = stages.slice(1).map(([at], i) => window.setTimeout(() => setShown(i + 2), at * 1000))
+    return () => timers.forEach((t) => window.clearTimeout(t))
+    // the stages only depend on which experiment this is
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exp.id])
+  return (
+    <div data-observe className="pointer-events-none absolute top-11 left-2 w-56 max-w-[45%] rounded-2xl bg-slate-900/85 p-2.5">
+      <div className="text-[10px] font-extrabold tracking-wide text-cyan-300 uppercase">What you see</div>
+      <ol className="mt-1 space-y-1">
+        {stages.slice(0, shown).map(([, text], i) => (
+          <li key={text} className={`flex gap-1.5 text-[11px] leading-snug ${i === shown - 1 ? 'font-bold text-white' : 'text-slate-400'}`}>
+            <span className="text-cyan-400">{i + 1}.</span>
+            {text}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
 /** the three answers in an order that stays the same for this experiment */
 const shuffled = (e: Experiment) => {
   const n = [...e.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3
@@ -70,14 +97,65 @@ function Lab() {
   const [open, setOpen] = useState<string | null>(null)
   const [help, setHelp] = useState<string | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
+  const [folded, setFolded] = useState(false)
   const [view, setView] = useState<ViewId>('front')
   const [move, setMove] = useState<Gesture | null>(null)
   const [pour, setPour] = useState<Pour | null>(null)
   const [notes, setNotes] = useState(false)
   const [shelf, setShelf] = useState<(typeof GROUPS)[number]>(GROUPS[0])
   const [find, setFind] = useState('')
+  const [about, setAbout] = useState<Substance>(SUB.water as Substance)
+  /** how many experiments have been shown, so the commentary starts again each time */
+  const [shows, setRun] = useState(0)
   const q = find.trim().toLowerCase()
   const jars = SUBSTANCES.filter((s) => (q ? s.name.toLowerCase().includes(q) : s.group === shelf))
+  /** an experiment being set up step by step */
+  const [mission, setMission] = useState<Experiment | null>(null)
+  const anchors = useAnchors()
+  /** a jar being carried from the shelf to the bench */
+  const [carry, setCarry] = useState<{ sub: Substance; x: number; y: number } | null>(null)
+  const carried = useRef(false)
+
+  const missing = mission?.needs.find((n) => !n.split('|').some((i) => items.includes(i)))
+  const wantSub = missing?.split('|')[0]
+  const wantAction = mission && !missing && mission.action !== action ? mission.action : undefined
+  const complete = !!mission && exp?.id === mission.id
+  const nextMission = () => {
+    const open = [...EXPERIMENTS].sort((a, b) => a.level - b.level).filter((e) => !done.includes(e.id) && e.id !== mission?.id)
+    return open[0] ?? EXPERIMENTS[(EXPERIMENTS.findIndex((e) => e.id === mission?.id) + 1) % EXPERIMENTS.length]
+  }
+  // open the shelf that holds the next thing needed
+  useEffect(() => {
+    if (!wantSub) return
+    setShelf(SUB[wantSub].group)
+    setFind('')
+    setAbout(SUB[wantSub])
+  }, [wantSub])
+  useEffect(() => {
+    for (const [id, [x, z]] of Object.entries(TOOL_SPOTS)) anchors.current.points.set(id, [x, BENCH_Y, z + 0.17])
+  }, [anchors])
+
+  /** drag a jar with a finger or the mouse and let go over the bench */
+  const lift = (s: Substance, down: React.PointerEvent) => {
+    const start = { x: down.clientX, y: down.clientY }
+    carried.current = false
+    const move = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return
+      carried.current = true
+      setCarry({ sub: s, x: e.clientX, y: e.clientY })
+    }
+    const up = (e: PointerEvent) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      setCarry(null)
+      if (carried.current && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-studio]')) add(s)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
   // what the beaker will do once the character has finished pouring or stirring
   const pending = useRef<{ run: () => void; timer: number } | null>(null)
   const contents = useRef<string[]>([])
@@ -102,6 +180,8 @@ function Lab() {
       setItems(next)
       setAction(act)
       setExp(e)
+      setFolded(false)
+      setRun((n) => n + 1)
       setFresh(!!e && discover(e.id))
       if (e) {
         sfx('splash')
@@ -112,6 +192,7 @@ function Lab() {
   }
   const add = (s: Substance) => {
     setStrip(false)
+    setAbout(s)
     if (contents.current.includes(s.id)) return setWarn(`${s.name} is already in the beaker.`)
     if (contents.current.length >= FULL) return setWarn('The beaker is full. Empty it to start a new experiment.')
     const no = unsafeMix([...contents.current, s.id])
@@ -165,12 +246,30 @@ function Lab() {
         </div>
         <div className="grid grid-cols-4 content-start gap-1.5 sm:grid-cols-6 lg:min-h-0 lg:flex-1 lg:grid-cols-3 lg:overflow-y-auto">
           {jars.map((s) => (
-            <button key={s.id} data-sub={s.id} title={s.note} draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', s.id)} onClick={() => add(s)} className={`rounded-xl p-1.5 text-center transition hover:bg-slate-700 active:scale-95 ${items.includes(s.id) ? 'bg-cyan-500/25 ring-2 ring-cyan-400' : 'bg-slate-800'}`}>
+            <button key={s.id} data-sub={s.id} onPointerEnter={() => setAbout(s)} onFocus={() => setAbout(s)} onPointerDown={(ev) => lift(s, ev)} onClick={() => !carried.current && add(s)} className={`${wantSub === s.id ? 'animate-pulse ring-4 ring-amber-300' : ''} relative touch-pan-y select-none rounded-xl p-1.5 text-center transition hover:bg-slate-700 active:scale-95 ${items.includes(s.id) ? 'bg-cyan-500/25 ring-2 ring-cyan-400' : 'bg-slate-800'}`}>
               <Jar sub={s} className="mx-auto h-11 w-11" />
               <div className="mt-0.5 text-[10px] leading-tight font-semibold text-slate-200">{s.name}</div>
+              <span className={`absolute top-1 right-1 h-2 w-2 rounded-full ${HAZARD_TONE[hazardOf(s.id)]}`} aria-label={HAZARD_LABEL[hazardOf(s.id)]} />
             </button>
           ))}
           {!jars.length && <div className="col-span-full py-4 text-center text-xs text-slate-400">No chemical by that name.</div>}
+        </div>
+        {/* what the jar under the pointer is */}
+        <div data-about className="mt-2 flex gap-2.5 rounded-xl bg-slate-900 p-2.5">
+          <Jar sub={about} className="h-14 w-14 shrink-0" />
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-white">{about.name}</div>
+            <div className="font-mono text-[11px] text-cyan-300">{formulaOf(about.id)}</div>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-300">{about.note}</p>
+            <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-bold">
+              <span className="flex items-center gap-1 rounded-full bg-slate-800 px-1.5 py-0.5 text-slate-200">
+                <span className={`h-1.5 w-1.5 rounded-full ${HAZARD_TONE[hazardOf(about.id)]}`} />
+                {HAZARD_LABEL[hazardOf(about.id)]}
+              </span>
+              <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-slate-200">{about.solid ? 'Solid' : 'Liquid'}</span>
+              {about.pH !== undefined && <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-slate-200">pH {about.pH}</span>}
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -185,13 +284,61 @@ function Lab() {
           focus={[BEAKER[0], BEAKER[1] + 0.22, BEAKER[2]]}
           stand={STAND}
           action={move}
-          onDropItem={(id) => SUB[id] && add(SUB[id])}
+          anchors={anchors}
           overlay={
             <>
+              {(Object.keys(TOOL_SPOTS) as Action[]).map((id) => (
+                <div
+                  key={id}
+                  ref={(el) => {
+                    if (el) anchors.current.els.set(id, el)
+                    else anchors.current.els.delete(id)
+                  }}
+                  className={`pointer-events-none absolute top-0 left-0 hidden rounded px-1 text-[9px] font-bold whitespace-nowrap sm:block ${wantAction === id ? 'bg-amber-300 text-slate-900' : 'bg-slate-900/70 text-slate-200'} ${action === id ? '!hidden' : ''}`}
+                >
+                  {ACTIONS.find((a) => a.id === id)!.name}
+                </div>
+              ))}
+              {/* the guided set-up */}
+              {!mission && !exp && (
+                <button data-guide onClick={() => (empty(), setMission(nextMission()))} className="absolute top-11 left-2 rounded-xl bg-cyan-400 px-3 py-2 text-xs font-extrabold text-slate-900 shadow-lg hover:bg-cyan-300">
+                  Guide me through an experiment
+                </button>
+              )}
+              {mission && !complete && (
+                <div data-mission={mission.id} className="absolute top-11 left-2 w-60 max-w-[55%] rounded-2xl bg-white/95 p-3 shadow-xl">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-[10px] font-extrabold tracking-wide text-cyan-700 uppercase">Set it up</div>
+                    <button onClick={() => setMission(null)} aria-label="Stop the guide" className="text-slate-400 hover:text-slate-700">
+                      <Icon name="x" size={12} />
+                    </button>
+                  </div>
+                  <div className="text-xs leading-snug font-extrabold text-slate-900">{mission.ask}</div>
+                  <ol className="mt-1.5 space-y-1 text-[11px] font-bold">
+                    {mission.needs.map((n) => {
+                      const got = n.split('|').some((i) => items.includes(i))
+                      return (
+                        <li key={n} className={got ? 'text-emerald-600' : missing === n ? 'text-slate-900' : 'text-slate-400'}>
+                          {got ? '✓' : missing === n ? '▶' : '○'} Add {SUB[n.split('|')[0]].name.toLowerCase()}
+                        </li>
+                      )
+                    })}
+                    {mission.action && <li className={wantAction ? 'text-slate-900' : 'text-slate-400'}>{wantAction ? '▶' : '○'} {ACTIONS.find((a) => a.id === mission.action)!.name}</li>}
+                  </ol>
+                  <button onClick={() => (empty(), setMission(nextMission()))} className="mt-2 text-[11px] font-bold text-cyan-700 underline">
+                    Try a different one
+                  </button>
+                </div>
+              )}
+              {complete && (
+                <button data-next onClick={() => (empty(), setMission(nextMission()))} className="absolute bottom-12 left-1/2 -translate-x-1/2 rounded-2xl bg-cyan-400 px-5 py-2.5 text-sm font-extrabold whitespace-nowrap text-slate-900 shadow-2xl hover:bg-cyan-300">
+                  Next experiment →
+                </button>
+              )}
               <div className="pointer-events-none absolute top-11 right-2 left-2 flex flex-wrap justify-end gap-1">
                 {items.map((i) => (
                   <span key={i} className="rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-bold text-white">
-                    {SUB[i].name}
+                    {SUB[i].name} <span className="font-mono font-normal text-cyan-300">{formulaOf(i)}</span>
                   </span>
                 ))}
               </div>
@@ -222,11 +369,17 @@ function Lab() {
                   </div>
                 )}
               </div>
-              {exp && (
+              {exp && !(mission && !complete) && <Observe key={shows} exp={exp} />}
+              {exp && folded && (
+                <button onClick={() => setFolded(false)} className="absolute top-20 right-2 rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-slate-900 shadow-lg">
+                  Why it happens
+                </button>
+              )}
+              {exp && !folded && (
                 <div data-result={exp.id} className="absolute top-20 right-2 max-h-[calc(100%-8.5rem)] w-72 max-w-[calc(100%-1rem)] overflow-y-auto rounded-2xl bg-white p-3.5 text-left shadow-2xl">
                   <div className="flex items-start justify-between gap-2">
                     <div className="text-sm font-extrabold text-slate-900">{exp.name}</div>
-                    <button onClick={() => setExp(undefined)} aria-label="Hide result" className="text-slate-400 hover:text-slate-700">
+                    <button onClick={() => setFolded(true)} aria-label="Hide result" className="text-slate-400 hover:text-slate-700">
                       <Icon name="x" size={14} />
                     </button>
                   </div>
@@ -260,6 +413,7 @@ function Lab() {
             </>
           }
         >
+          <LabTools used={action} wanted={wantAction} onUse={act} />
           <Lab3D items={items} color={exp?.color ?? colorOf(items)} fx={fx} action={action} temp={temp} pour={pour} flame={exp?.flame} deposit={exp?.deposit} />
         </Studio>
         <div className="flex shrink-0 flex-wrap justify-center gap-1.5 bg-slate-900 p-2">
@@ -320,6 +474,15 @@ function Lab() {
                           </span>
                         )}
                         {found && <div className="mt-1">{e.why}</div>}
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(ev) => (ev.stopPropagation(), empty(), setMission(e), setNotes(false))}
+                          onKeyDown={(ev) => ev.key === 'Enter' && (empty(), setMission(e), setNotes(false))}
+                          className="mt-1.5 block w-fit rounded-lg bg-cyan-500 px-2.5 py-1 font-extrabold text-white"
+                        >
+                          Set it up on the bench
+                        </span>
                       </div>
                     )}
                   </button>
@@ -328,6 +491,11 @@ function Lab() {
             })}
         </ul>
       </aside>
+      {carry && (
+        <div className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 drop-shadow-2xl" style={{ left: carry.x, top: carry.y }}>
+          <Jar sub={carry.sub} className="h-16 w-16" />
+        </div>
+      )}
     </div>
   )
 }

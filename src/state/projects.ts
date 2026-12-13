@@ -1,5 +1,6 @@
 /** Maker projects: students gather parts, wire the circuit themselves, build the program from blocks, pass the tests, then build. */
 import { PROJECT_SPECS, type Spec } from './projectData'
+import type { Look } from './looks'
 
 /** things a gadget can notice about the world */
 export type Sense = 'dark' | 'near' | 'timer' | 'pressed' | 'on' | 'touched' | 'open' | 'hot' | 'rain' | 'drySoil' | 'loud' | 'full' | 'smoke' | 'windy'
@@ -112,7 +113,9 @@ export interface ProjectDef {
   name: string
   icon: string
   level: 1 | 2 | 3
-  /** what it looks like in the Maker Yard */
+  /** a shape chosen by the student, for their own inventions */
+  look?: Look
+  /** what kind of gadget it is */
   body: 'lamp' | 'tracker' | 'alarm' | 'fan' | 'gate' | 'sprinkler' | 'sign' | 'speaker'
   goal: string
   concept: string

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { useGame } from '../../state/gameStore'
 import { GIFTABLE, GOOD_BY_ID, READABLE, SHOW_OFF } from '../../state/goods'
-import { ACT_LABEL, COND_LABEL, PROJECT_BY_ID } from '../../state/projects'
+import { ACT_LABEL, COND_LABEL } from '../../state/projects'
+import { projectDef } from '../../state/freeBuild'
 import { ITEM_BY_ID } from '../../state/shop'
 import { PartArt, hasPartArt } from '../art/PartArt'
 import { ProjectArt } from '../art/ProjectArt'
@@ -27,7 +28,7 @@ function Shelf() {
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {projects.map((p) => {
-          const d = PROJECT_BY_ID[p.def]
+          const d = projectDef(p.def)!
           const code = d.fixed ?? p.prog
           return (
             <div key={p.id} className={`rounded-2xl border p-3.5 ${p.pad !== null ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
@@ -207,8 +208,8 @@ export function BinModal() {
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {shelf.map((p) => (
                     <button key={p.id} onClick={() => dumpProject(p.id)} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-left text-sm hover:border-rose-300 hover:bg-rose-50">
-                      <ProjectArt project={PROJECT_BY_ID[p.def]} className="h-8 w-12 shrink-0 rounded-md" />
-                      <span className="flex-1 font-semibold text-slate-800">{PROJECT_BY_ID[p.def].name}</span>
+                      <ProjectArt project={projectDef(p.def)!} className="h-8 w-12 shrink-0 rounded-md" />
+                      <span className="flex-1 font-semibold text-slate-800">{projectDef(p.def)?.name}</span>
                       <Icon name="x" size={14} />
                     </button>
                   ))}

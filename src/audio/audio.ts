@@ -37,6 +37,8 @@ export type SfxName =
   | 'cheer'
   | 'bark'
   | 'splash'
+  | 'fizz'
+  | 'ignite'
 
 export interface Volumes {
   master: number
@@ -280,6 +282,14 @@ export function sfx(name: SfxName) {
       // Soft, humorous "uh-oh" buzzer - gentle, cartoonish, not grating
       tone(165, 0.18, { gain: 0.08, type: 'sawtooth', slide: 140 })
       tone(125, 0.24, { gain: 0.07, type: 'sawtooth', slide: 110, when: 0.16 })
+      break
+    case 'fizz':
+      // a hiss of gas, spluttering
+      noise(2.4, { type: 'highpass', freq: 3200, gain: 0.07 })
+      for (let i = 0; i < 14; i++) noise(0.05, { type: 'bandpass', freq: 2200 + i * 90, gain: 0.08, when: i * 0.15 + Math.random() * 0.08 })
+      break
+    case 'ignite':
+      noise(0.5, { freq: 500, sweep: 2600, gain: 0.16 })
       break
     case 'pop':
       // Satisfying snappy bubble / cork pop

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { ACTS, CONDS, evalRules, firingRule, runTests, type Act, type Cond, type Program, type ProjectDef, type Rule, type Scenario, type Sense } from '../../../state/projects'
-import { PartArt } from '../../art/PartArt'
+import { ACTS, CONDS, firingRule, runTests, type Act, type Cond, type Program, type ProjectDef, type Rule, type Scenario, type Sense } from '../../../state/projects'
 import { sfx } from '../../../audio/audio'
 
 type SlotName = 'when' | 'and' | 'then' | 'also'
@@ -10,64 +9,32 @@ const actOf = (a: Act | 'none' | '' | undefined) => (a && a !== 'none' ? ACTS[a]
 const blank = (): Rule => ({ when: '', and: 'none', then: '', also: 'none' })
 const empty = (r: Rule, s: SlotName) => !r[s] || r[s] === 'none'
 
-/** the gadget itself, doing whatever the program says right now */
-function Device({ def, acts }: { def: ProjectDef; acts: Act[] }) {
-  const outputs = def.parts.filter((p) => !['power', 'mcu', 'res'].includes(p.id) && !p.r?.includes('OUT'))
-  const does = (good: string): Act | null => {
-    const mine: Record<string, Act[]> = { led: ['on', 'blink'], strip: ['on', 'blink'], rgb: ['red', 'green'], buzzer: ['beep'], speaker: ['play'], display: ['show'], motor: ['spin', 'turn'], servo: ['open', 'turn'], pump: ['pump'], vibrator: ['shake'] }
-    return acts.find((a) => mine[good]?.includes(a)) ?? null
-  }
-  const look: Partial<Record<Act, string>> = {
-    on: 'bg-amber-300 shadow-[0_0_28px_8px_rgba(252,211,77,0.75)]',
-    blink: 'bg-amber-300 shadow-[0_0_28px_8px_rgba(252,211,77,0.75)] animate-[pulse_0.5s_steps(2)_infinite]',
-    red: 'bg-rose-500 shadow-[0_0_28px_8px_rgba(244,63,94,0.7)]',
-    green: 'bg-emerald-400 shadow-[0_0_28px_8px_rgba(52,211,153,0.7)]',
-    beep: 'bg-sky-200 animate-[ping_0.8s_ease-out_infinite]',
-    play: 'bg-violet-300 animate-bounce',
-    show: 'bg-lime-200',
-    spin: 'bg-sky-100',
-    turn: 'bg-amber-100',
-    open: 'bg-emerald-100',
-    pump: 'bg-sky-300',
-    shake: 'bg-fuchsia-200',
-  }
-  const move: Partial<Record<Act, string>> = { spin: 'animate-spin', turn: 'rotate-45', open: '-rotate-45 -translate-y-1', shake: 'animate-[pulse_0.12s_linear_infinite] translate-x-0.5', pump: 'animate-bounce' }
-  return (
-    <div className="flex min-h-[7rem] items-center justify-center gap-6 rounded-xl bg-slate-800 p-4">
-      {outputs.map((p) => {
-        const a = does(p.good)
-        return (
-          <div key={p.id} className="flex flex-col items-center gap-1.5">
-            <div className="relative flex h-16 w-16 items-center justify-center">
-              <div className={`absolute inset-1 rounded-full transition-all ${a ? look[a] : 'bg-slate-700'}`} />
-              <span className={`relative inline-block transition-transform duration-300 ${a ? (move[a] ?? '') : 'opacity-60 grayscale'}`}>
-                <PartArt good={p.good} size={46} />
-              </span>
-            </div>
-            <span className="text-[10px] font-semibold text-slate-300">{p.name}</span>
-            <span className={`text-[10px] font-bold ${a ? 'text-emerald-300' : 'text-slate-500'}`}>{a ? ACTS[a].label : 'off'}</span>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 /**
  * The Code Studio: build rules by snapping blocks into place, flip the sensors in the simulator to watch the gadget react,
  * and see the tests turn green as the program gets it right.
  */
-export function CodeStudio({ def, prog, setProg }: { def: ProjectDef; prog: Program; setProg: (p: Program) => void }) {
+export function CodeStudio({
+  def,
+  prog,
+  setProg,
+  world,
+  setWorld,
+}: {
+  def: ProjectDef
+  prog: Program
+  setProg: (p: Program) => void
+  /** the pretend weather and visitors: shared with the bench, so it reacts as you flip them */
+  world: Scenario
+  setWorld: (w: Scenario) => void
+}) {
   const rules = prog.rules.length ? prog.rules : [blank()]
   const [slot, setSlot] = useState<{ rule: number; name: SlotName } | null>({ rule: 0, name: 'when' })
-  const [world, setWorld] = useState<Scenario>({})
   const [asText, setAsText] = useState(false)
   const conds = def.conds ?? []
   const acts = def.acts ?? []
   const senses = [...new Set(conds.map((c) => condOf(c)!.sense))] as Sense[]
   const results = runTests(def, prog)
   const passed = results.filter((r) => r.ok).length
-  const live = evalRules({ ...prog, rules }, world)
   const firing = firingRule({ ...prog, rules }, world)
   const save = (next: Rule[]) => setProg({ ...prog, rules: next })
 
@@ -137,7 +104,7 @@ export function CodeStudio({ def, prog, setProg }: { def: ProjectDef; prog: Prog
   )
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
+    <div className="grid gap-3">
       <div className="space-y-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
           <div className="mb-1.5 text-[11px] font-bold tracking-wide text-violet-600 uppercase">If blocks · what the sensors notice</div>
@@ -232,10 +199,9 @@ export function CodeStudio({ def, prog, setProg }: { def: ProjectDef; prog: Prog
               )
             })}
           </div>
-          <Device def={def} acts={live} />
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+        <div className={`rounded-2xl border border-slate-200 bg-white p-3 ${results.length ? '' : 'hidden'}`}>
           <div className="mb-1 flex justify-between text-[11px] font-bold tracking-wide text-slate-500 uppercase">
             <span>Tests</span>
             <span className={passed === results.length ? 'text-emerald-600' : ''}>
@@ -243,7 +209,7 @@ export function CodeStudio({ def, prog, setProg }: { def: ProjectDef; prog: Prog
             </span>
           </div>
           <div className="mb-2 h-2 overflow-hidden rounded-full bg-slate-200">
-            <div className={`h-full rounded-full transition-all ${passed === results.length ? 'bg-emerald-500' : 'bg-amber-400'}`} style={{ width: `${(passed / results.length) * 100}%` }} />
+            <div className={`h-full rounded-full transition-all ${passed === results.length ? 'bg-emerald-500' : 'bg-amber-400'}`} style={{ width: `${(passed / Math.max(1, results.length)) * 100}%` }} />
           </div>
           <div className="space-y-1.5">
             {results.map((r) => (

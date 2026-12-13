@@ -169,8 +169,8 @@ export const EXPERIMENTS: Experiment[] = [
   { id: 'fresh', name: 'Keep it fresh', level: 2, ask: 'How can you stop an apple going brown?', needs: ['apple', 'lemon'], action: 'wait', color: '#fef9c3', quiz: ['Lemon juice protects the apple using…', 'acid and vitamin C', 'its yellow colour', 'sugar'], why: 'Acid and vitamin C stop the browning reaction. Cooks do this with fruit salad.' },
   { id: 'magnet', name: 'Pull out the iron', level: 1, ask: 'How can you separate iron from sand?', needs: ['filings', 'sand'], action: 'magnet', quiz: ['Which would a magnet also pull out?', 'A steel clip', 'A plastic bead', 'A wooden chip'], why: 'Iron is magnetic and sand is not. Recycling centres use giant magnets to sort metals.' },
   { id: 'bubblegas', name: 'What is in the fizz?', level: 2, ask: 'Which gas makes soda water fizzy?', needs: ['limewater', 'fizzy'], color: '#e7e5e4', fx: ['cloudy', 'bubbles'], quiz: ['The limewater test shows the fizz is…', 'carbon dioxide', 'hydrogen', 'oxygen'], why: 'The limewater turns milky, so the gas in the drink is carbon dioxide, the same gas you breathe out.' },
-  { id: 'sodium', name: 'Sodium meets water', level: 3, ask: 'What happens when a soft metal touches water?', needs: ['sodium', 'water'], color: '#dbeafe', fx: ['skate', 'bubbles'], temp: 55, demo: true, quiz: ['Sodium and water give…', 'sodium hydroxide and hydrogen', 'salt and oxygen', 'nothing at all'], why: 'Sodium is so reactive that it pushes hydrogen out of water. The heat melts it into a silver ball that skates about, leaving sodium hydroxide behind.' },
-  { id: 'sodiumpink', name: 'Follow the pink trail', level: 3, ask: 'How can you prove sodium leaves a base behind?', needs: ['sodium', 'water', 'phenol'], color: '#f472b6', fx: ['skate', 'bubbles'], temp: 55, demo: true, quiz: ['Pink phenolphthalein shows…', 'a base', 'an acid', 'pure water'], why: 'A pink trail follows the sodium: phenolphthalein turns pink where sodium hydroxide, a base, has formed.' },
+  { id: 'sodium', name: 'Sodium meets water', level: 3, ask: 'What happens when a soft metal touches water?', needs: ['sodium', 'water'], color: '#dbeafe', fx: ['skate', 'flame', 'bubbles'], flame: '#fbbf24', temp: 55, demo: true, quiz: ['Sodium and water give…', 'sodium hydroxide and hydrogen', 'salt and oxygen', 'nothing at all'], why: 'Sodium is so reactive that it pushes hydrogen out of water. The heat melts it into a silver ball that skates about. The hydrogen can catch fire and burns yellow-orange, the colour of sodium, leaving sodium hydroxide behind.' },
+  { id: 'sodiumpink', name: 'Follow the pink trail', level: 3, ask: 'How can you prove sodium leaves a base behind?', needs: ['sodium', 'water', 'phenol'], color: '#f472b6', fx: ['skate', 'flame', 'bubbles'], flame: '#fbbf24', temp: 55, demo: true, quiz: ['Pink phenolphthalein shows…', 'a base', 'an acid', 'pure water'], why: 'A pink trail follows the sodium: phenolphthalein turns pink where sodium hydroxide, a base, has formed.' },
   { id: 'potassium', name: 'The lilac flame', level: 3, ask: 'Is potassium livelier than sodium?', needs: ['potassium', 'water'], color: '#dbeafe', fx: ['skate', 'flame', 'bubbles'], temp: 80, flame: '#c084fc', demo: true, quiz: ['Going down Group 1, metals get…', 'more reactive', 'less reactive', 'magnetic'], why: 'Potassium reacts so fast that the hydrogen catches fire and burns with a lilac flame. Metals get more reactive as you go down the group.' },
   { id: 'lithium', name: 'The gentle one', level: 2, ask: 'Does every Group 1 metal behave the same?', needs: ['lithium', 'water'], color: '#e0f2fe', fx: ['skate', 'bubbles'], temp: 35, demo: true, quiz: ['Why does lithium float?', 'It is less dense than water', 'It is magnetic', 'It is hollow'], why: 'Lithium fizzes steadily as it floats. It is in the same family as sodium but reacts more calmly.' },
   { id: 'calcium', name: 'Calcium in water', level: 2, ask: 'Does a metal from your bones react with water?', needs: ['calcium', 'water'], color: '#e7e5e4', fx: ['bubbles', 'cloudy'], temp: 45, quiz: ['The gas in the bubbles is…', 'hydrogen', 'oxygen', 'carbon dioxide'], why: 'Calcium sinks and fizzes, giving off hydrogen. The water turns milky because calcium hydroxide does not fully dissolve.' },
@@ -294,3 +294,64 @@ export function colorOf(items: string[]) {
 
 /** used up or harmful things that must not go down the sink */
 export const needsWasteJar = (items: string[]) => items.some((i) => ['copper', 'iodine', 'limewater', 'silver', 'lead', 'barium', 'permanganate', 'ferric', 'mno2', 'h2so4', 'hcl', 'naoh', ...REACTIVE].includes(i))
+
+/* ------------------------------------------------------------------ */
+/* About each material                                                 */
+/* ------------------------------------------------------------------ */
+
+const FORMULA: Record<string, string> = {
+  water: 'H₂O', fizzy: 'H₂O + CO₂', vinegar: 'CH₃COOH in water', lemon: 'citric acid C₆H₈O₇', oil: 'fats', honey: 'sugars', milk: 'water, fat, protein', soap: 'soap molecules', pvaglue: '(C₄H₆O₂)ₙ', tea: 'tannins in water',
+  soda: 'NaHCO₃', salt: 'NaCl', sugar: 'C₁₂H₂₂O₁₁', flour: 'starch and protein', cornflour: 'starch (C₆H₁₀O₅)ₙ', potato: 'starch and water', sand: 'SiO₂', chalk: 'CaCO₃', eggshell: 'CaCO₃', epsom: 'MgSO₄·7H₂O', ice: 'H₂O (solid)', dryice: 'CO₂ (solid)', charcoal: 'C', sulphur: 'S', borax: 'Na₂B₄O₇·10H₂O',
+  nail: 'Fe', filings: 'Fe', sodium: 'Na', potassium: 'K', lithium: 'Li', calcium: 'Ca', magnesium: 'Mg', zinc: 'Zn', cumetal: 'Cu',
+  hcl: 'HCl', h2so4: 'H₂SO₄', naoh: 'NaOH', ammonia: 'NH₃ in water', washsoda: 'Na₂CO₃', limewater: 'Ca(OH)₂', cabbage: 'anthocyanin dye',
+  iodine: 'I₂ in KI', peroxide: 'H₂O₂', copper: 'CuSO₄', phenol: 'C₂₀H₁₄O₄', universal: 'mixed dyes', silver: 'AgNO₃', lead: 'Pb(NO₃)₂', ki: 'KI', barium: 'BaCl₂', ferric: 'FeCl₃', ferrous: 'FeSO₄', permanganate: 'KMnO₄', mno2: 'MnO₂', cacl2: 'CaCl₂', kcl: 'KCl', licl: 'LiCl', srcl: 'SrCl₂', cucl: 'CuCl₂', cucarb: 'CuCO₃', nh4cl: 'NH₄Cl',
+}
+export const formulaOf = (id: string) => FORMULA[id] ?? 'a natural mixture'
+
+export type Hazard = 'safe' | 'care' | 'teacher'
+export const HAZARD_LABEL: Record<Hazard, string> = { safe: 'Safe to handle', care: 'Handle with care', teacher: 'Teacher only' }
+const CARE = ['hcl', 'h2so4', 'naoh', 'ammonia', 'washsoda', 'limewater', 'iodine', 'peroxide', 'copper', 'silver', 'permanganate', 'ferric', 'ferrous', 'mno2', 'cacl2', 'licl', 'srcl', 'cucl', 'cucarb', 'nh4cl', 'sulphur', 'borax', 'dryice', 'phenol', 'calcium', 'magnesium']
+export const hazardOf = (id: string): Hazard => (REACTIVE.includes(id) || id === 'lead' || id === 'barium' ? 'teacher' : CARE.includes(id) ? 'care' : 'safe')
+
+/* ------------------------------------------------------------------ */
+/* What you see, moment by moment                                      */
+/* ------------------------------------------------------------------ */
+
+/** [seconds after it starts, what to look for] */
+export type Stage = [number, string]
+
+const METAL_STAGES: Record<string, Stage[]> = {
+  sodium: [[0, 'The sodium floats: it is less dense than water.'], [1.2, 'It hisses. Bubbles of hydrogen gas pour out.'], [2.2, 'The heat melts it into a shiny ball that darts about.'], [3.4, 'Fire! The hydrogen catches and burns yellow-orange.'], [6.5, 'The ball gets smaller and smaller.'], [9, 'A last pop. Sodium hydroxide is left in the water.']],
+  potassium: [[0, 'The potassium floats on the water.'], [0.6, 'It bursts into a lilac flame straight away.'], [2.5, 'It races about, spitting sparks.'], [9, 'A sharp crack, and it is gone.']],
+  lithium: [[0, 'The lithium floats.'], [1.2, 'It fizzes steadily. No flame.'], [5, 'Slowly it gets smaller.'], [9, 'It has all reacted: lithium hydroxide is in the water.']],
+}
+
+const FX_STAGES: Partial<Record<Fx, string>> = {
+  bubbles: 'Bubbles appear: a gas is being made.',
+  foam: 'Foam rushes up and out of the beaker.',
+  cloudy: 'The clear liquid turns cloudy.',
+  steam: 'Steam rises: liquid is turning into gas.',
+  crystals: 'Crystals are left behind.',
+  copper: 'A brown coat of copper builds up.',
+  rust: 'Orange rust appears.',
+  curds: 'White lumps separate out.',
+  chroma: 'The colours climb the paper at different speeds.',
+  layers: 'The liquids settle into layers.',
+  filtered: 'The filter paper holds back the solid.',
+  flame: 'A coloured flame appears.',
+  precip: 'A solid forms and sinks to the bottom.',
+  fog: 'White fog spills over the rim.',
+  tree: 'Silver needles grow on the copper.',
+  slime: 'It turns thick and stretchy.',
+}
+
+export function stagesOf(e: Experiment): Stage[] {
+  const metal = REACTIVE.find((m) => e.needs.includes(m))
+  if (metal) return e.id === 'sodiumpink' ? [...METAL_STAGES.sodium.slice(0, 4), [5, 'Look behind it: the water turns pink. A base is forming.'], ...METAL_STAGES.sodium.slice(4)] : METAL_STAGES[metal]
+  const seen = (e.fx ?? []).map((f) => FX_STAGES[f]).filter((t): t is string => !!t)
+  if (e.color && !e.fx?.includes('flame')) seen.push('Watch the colour change.')
+  if (e.temp !== undefined && e.temp >= 30 && !e.action) seen.push(`The thermometer climbs to ${e.temp} °C: heat is given out.`)
+  if (e.temp !== undefined && e.temp < 15) seen.push(`The thermometer drops to ${e.temp} °C.`)
+  if (!seen.length) seen.push('Look closely: has anything changed?')
+  return seen.map((t, i) => [i * 1.3, t])
+}
