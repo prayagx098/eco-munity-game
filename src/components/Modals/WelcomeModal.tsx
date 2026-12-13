@@ -86,8 +86,8 @@ function AuthGate() {
                     </div>
                   </label>
                 </div>
-                {mode === 'register' && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-[11px] font-medium text-amber-800">🔒 Use a made-up nickname – never your real name, school or contact details.</p>}
-                {error && <p className="mt-2 rounded-lg bg-rose-50 p-2 text-[11px] font-semibold text-rose-700">⚠️ {error}</p>}
+                {mode === 'register' && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-[11px] font-medium text-amber-800">Use a made-up nickname – never your real name, school or contact details.</p>}
+                {error && <p className="mt-2 rounded-lg bg-rose-50 p-2 text-[11px] font-semibold text-rose-700">{error}</p>}
                 <button onClick={submit} disabled={busy || !username.trim() || !password} className="mt-3 w-full rounded-xl bg-emerald-500 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(16,185,129,0.35)] transition hover:bg-emerald-600 active:scale-[0.98] disabled:opacity-50">
                   {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
                 </button>

@@ -10,8 +10,11 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:story": "npx --yes vite-node scripts/check-puzzles.ts",
+    "check:projects": "npx --yes vite-node scripts/check-projects.ts",
+    "icons": "npx --yes vite-node scripts/build-icons.ts",
     "check:icons": "npx --yes vite-node scripts/check-icons.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:lab": "npx --yes vite-node scripts/check-lab.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -27,6 +30,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@iconify-json/fluent-emoji": "^1.2.7",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
@@ -37,6 +41,7 @@
     "oxlint": "^1.90.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
+    "unicode-emoji-json": "^0.9.0",
     "vite": "^8.3.6"
   }
 }

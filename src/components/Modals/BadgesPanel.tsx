@@ -12,7 +12,7 @@ export function BadgesPanel() {
         <motion.div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-indigo-950/45 p-3 sm:p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => toggle(false)}>
           <motion.div initial={{ scale: 0.94, y: 10 }} animate={{ scale: 1, y: 0 }} onClick={(e) => e.stopPropagation()} className="hud-card flex max-h-[72vh] w-[min(90vw,24rem)] sm:max-w-md md:max-w-lg flex-col overflow-hidden p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl shadow-2xl">
             <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2">
-              <h2 className="text-lg sm:text-xl font-bold">🏅 Badges</h2>
+              <h2 className="text-lg sm:text-xl font-bold">Badges</h2>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
                   {earned.length}/{BADGES.length}

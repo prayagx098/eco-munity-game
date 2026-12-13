@@ -46,7 +46,7 @@ export function HelpPopup() {
               ))}
             </ul>
             <div className="mt-3 mb-1 text-[10px] font-bold tracking-wide text-slate-400 uppercase">Things to do</div>
-            <p className="leading-snug text-slate-600 text-[11px]">♻️ Sort litter · 🌱 plant trees · 💧 water plants · 🚰 fix taps · 🌾 feed animals · 🪱 turn compost · 🚲 ride eco vehicles · 🦘 hop & jump · ⚽ play football · 🐶 make friends</p>
+            <p className="leading-snug text-slate-600 text-[11px]">Sort litter · 🌱 plant trees · 💧 water plants · 🚰 fix taps · 🌾 feed animals · 🪱 turn compost · 🚲 ride eco vehicles · 🦘 hop & jump · ⚽ play football · 🐶 make friends</p>
             <div className="mt-2.5 grid grid-cols-3 gap-1 text-center text-[10px] font-bold text-white">
               {BIN_LIST.map((b) => (
                 <div key={b.kind} className="rounded-xl px-1 py-1.5" style={{ background: b.color }}>

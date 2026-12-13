@@ -2,7 +2,7 @@
  * Finds the icon characters in a piece of text and gives the game's own drawing for each. Used by the page text
  * (see eco-jsx), by the signs and labels painted in 3D, and by the map.
  */
-import { ART, INK } from './art'
+import { ART } from './art'
 
 /** one icon character, with any style marks, skin tone or joined parts that belong to it */
 const ICON = /(?:\p{Extended_Pictographic}|[⬅⬆➡▪▫▶])(?:️|\p{Emoji_Modifier})*(?:‍\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})*)*/gu
@@ -18,16 +18,8 @@ export function iconKey(ch: string): string | null {
   return table.has(base) ? base : null
 }
 
-const urls = new Map<string, string>()
-export function iconUrl(key: string) {
-  let url = urls.get(key)
-  if (!url) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="-1 -1 34 34"><g stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${table.get(key)}</g></svg>`
-    url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-    urls.set(key, url)
-  }
-  return url
-}
+/** the drawing lives in public/icons, so each one is only fetched when it is first shown */
+export const iconUrl = (key: string) => `/icons/${table.get(key)}.svg`
 
 export interface IconPart {
   key: string

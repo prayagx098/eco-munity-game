@@ -50,7 +50,7 @@ function buttons(def: PuzzleDef, state: number[]): { items: Button[]; columns: n
         columns: 2,
         items: def.weights.map((w, i) => {
           const slot = state[i] ? def.slots[state[i] - 1] : 0
-          return { face: `🪨 ${w}: ${slot ? `${slot < 0 ? '⬅' : '➡'} ${Math.abs(slot)}` : 'on the floor'}`, label: `Move the stone of weight ${w}`, on: !!state[i] }
+          return { face: `${w}: ${slot ? `${slot < 0 ? '⬅' : '➡'} ${Math.abs(slot)}` : 'on the floor'}`, label: `Move the stone of weight ${w}`, on: !!state[i] }
         }),
       }
   }
@@ -59,7 +59,7 @@ function buttons(def: PuzzleDef, state: number[]): { items: Button[]; columns: n
 /** a line that says what the machine is doing */
 function status(def: PuzzleDef, play: Play, key: PuzzleKey, now: number): string {
   const s = play.state
-  if (play.winning) return '✨ Something is happening…'
+  if (play.winning) return 'Something is happening…'
   switch (def.type) {
     case 'sequence':
       return `${s.length} of ${def.answer.length} chosen`
@@ -164,7 +164,7 @@ function Panel({ puzzle }: { puzzle: PuzzleKey }) {
               <div className="text-[10px] font-bold tracking-widest text-amber-900/80 uppercase">Your journal pages</div>
               {pages.map((p) => (
                 <p key={p.text} className="handwritten mt-1 text-[13px] leading-snug text-indigo-950">
-                  📜 {p.text}
+                  {p.text}
                 </p>
               ))}
             </div>
@@ -195,7 +195,7 @@ function Panel({ puzzle }: { puzzle: PuzzleKey }) {
 
         {def.hints.slice(0, play.hintsShown).map((h, i) => (
           <p key={h} className="mt-1.5 rounded-lg bg-sky-950/70 p-2 text-xs leading-snug text-sky-100">
-            💡 <b>Hint {i + 1}:</b> {h}
+            <b>Hint {i + 1}:</b> {h}
           </p>
         ))}
       </div>
@@ -203,17 +203,17 @@ function Panel({ puzzle }: { puzzle: PuzzleKey }) {
       <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 px-3 py-2">
         {needsCheck(def) && (
           <button onClick={check} disabled={play.winning} className="w-full rounded-xl bg-amber-500 py-2 text-sm font-extrabold text-stone-950 hover:bg-amber-400 disabled:opacity-40">
-            🔓 Pull the lock
+            Pull the lock
           </button>
         )}
         {play.hintsShown < 3 && (
           <button onClick={showHint} disabled={ready <= play.hintsShown} className="flex-1 rounded-lg border border-sky-700 py-1.5 text-xs font-bold text-sky-300 hover:bg-white/10 disabled:border-stone-700 disabled:text-stone-500">
-            {ready > play.hintsShown ? `💡 Read hint ${play.hintsShown + 1}` : '💡 Keep trying to earn a hint'}
+            {ready > play.hintsShown ? `Read hint ${play.hintsShown + 1}` : 'Keep trying to earn a hint'}
           </button>
         )}
         {def.type === 'memory' && (
           <button onClick={replaySong} className="rounded-lg border border-stone-700 px-2.5 py-1.5 text-xs font-bold hover:bg-white/10">
-            🔁 Hear it again
+            Hear it again
           </button>
         )}
         <button onClick={resetPuzzle} className="rounded-lg border border-stone-700 px-2.5 py-1.5 text-xs font-bold text-stone-300 hover:bg-white/10">

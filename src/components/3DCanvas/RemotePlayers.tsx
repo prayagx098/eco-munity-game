@@ -10,7 +10,6 @@ import { Label } from './primitives'
 import { VehicleMesh } from './Vehicles'
 import { leadTurn } from '../../utils/headTurn'
 import { RemotePet } from './Animals'
-import { useVoice } from '../../net/voice'
 import { Minifig, SpeechBubble, type MinifigAnim } from './NPCs'
 import { TrashShape } from './TrashItems'
 import { emitPuff } from './Weather'
@@ -30,7 +29,6 @@ function RemotePlayer({ id, profile }: { id: string; profile: Profile }) {
   const body = useRef<Group>(null)
   const vehRef = useRef<Group>(null)
   const nearby = useGame((s) => s.nearbyMate === id)
-  const talking = useVoice((v) => !!v.speaking[id])
   const [hidden, setHidden] = useState(false)
   const toldAhead = useRef(false)
 
@@ -120,7 +118,7 @@ function RemotePlayer({ id, profile }: { id: string; profile: Profile }) {
           <SpeechBubble id={id} y={2.6} />
           <Label position={[0, 2.05, 0]}>
             <div className="flex items-center gap-1 whitespace-nowrap rounded-full bg-cyan-300 px-2 text-xs font-bold text-slate-900 shadow ring-2 ring-white">
-              {talking ? '🔊' : '🧑'} {profile.name}
+              🧑 {profile.name}
               {nearby && <span className="rounded-full bg-indigo-500 px-1 text-[10px] text-white">C 💬</span>}
             </div>
           </Label>

@@ -17,7 +17,7 @@ export function RoomChip() {
 
   return (
     <button onClick={invite} className="glass pointer-events-auto flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-sky-300 shadow-lg hover:text-sky-200 sm:text-[11px]" title="Copy the invite link">
-      🌍 Room <span className="font-mono tracking-widest text-white">{ROOM.toUpperCase()}</span> 🔗
+      Room <span className="font-mono tracking-widest text-white">{ROOM.toUpperCase()}</span> 🔗
     </button>
   )
 }

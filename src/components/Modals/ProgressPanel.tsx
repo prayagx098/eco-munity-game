@@ -5,8 +5,8 @@ import { useMeta, MISSION_POOL, STREAK_BONUS, WEEK_COINS, WEEK_GOAL, todayKey, y
 import { GROW_SECS, TREE_RANKS, growth, stageOf } from '../../state/forest'
 
 const TABS: { id: PanelTab; label: string }[] = [
-  { id: 'missions', label: '🎯 Missions' },
-  { id: 'trees', label: '🌳 My Trees' },
+  { id: 'missions', label: 'Missions' },
+  { id: 'trees', label: 'My Trees' },
 ]
 
 /** the streak as the player would see it today (it lapses if they skipped a day) */
@@ -146,7 +146,7 @@ function Trees() {
         })}
       </div>
       <p className="rounded-xl bg-sky-50 p-2.5 text-[11px] font-medium leading-snug text-sky-900 ring-1 ring-sky-200">
-        🌍 <b>The forest never overflows.</b> It has {saplings.length} plots right now (more open up as the town grows, never more than the forest can hold). A tree takes about {Math.round(GROW_SECS / 60 * 10) / 10} minutes to grow. Once it's fully grown you can <b>harvest its seeds</b> for coins, and the plot is free to plant again. Your total keeps growing forever in your record above.
+        <b>The forest never overflows.</b> It has {saplings.length} plots right now (more open up as the town grows, never more than the forest can hold). A tree takes about {Math.round(GROW_SECS / 60 * 10) / 10} minutes to grow. Once it's fully grown you can <b>harvest its seeds</b> for coins, and the plot is free to plant again. Your total keeps growing forever in your record above.
       </p>
     </div>
   )

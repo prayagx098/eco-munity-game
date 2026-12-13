@@ -122,6 +122,8 @@ export interface Wallet {
   projects: Built[]
   /** projects that already paid their first-build reward */
   built: string[]
+  /** chemistry experiments already discovered */
+  lab: string[]
   /** Eco Bounty progress (never resets; the name is kept so saved games still load) */
   daily: Daily
   /** the show-off item floating beside your character (trophy, robot…) */
@@ -150,12 +152,12 @@ export function loadWallet(): Wallet {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const w = JSON.parse(raw) as Wallet
-      return { coins: w.coins ?? 0, owned: w.owned ?? [], equipped: w.equipped ?? {}, base: w.base ?? null, paid: w.paid ?? [], inv: w.inv ?? {}, projects: (w.projects ?? []).map((p) => ({ ...p, pad: null })), built: w.built ?? [], show: typeof w.show === 'string' ? w.show : undefined, daily: { prog: w.daily?.prog ?? {}, tiers: w.daily?.tiers ?? {} } }  // projects always start the game on the shelf
+      return { coins: w.coins ?? 0, owned: w.owned ?? [], equipped: w.equipped ?? {}, base: w.base ?? null, paid: w.paid ?? [], inv: w.inv ?? {}, projects: (w.projects ?? []).map((p) => ({ ...p, pad: null })), built: w.built ?? [], lab: w.lab ?? [], show: typeof w.show === 'string' ? w.show : undefined, daily: { prog: w.daily?.prog ?? {}, tiers: w.daily?.tiers ?? {} } }  // projects always start the game on the shelf
     }
   } catch {
     /* storage unavailable */
   }
-  return { coins: START_COINS, owned: [], equipped: {}, base: null, paid: [], inv: {}, projects: [], built: [], daily: freshDaily() }
+  return { coins: START_COINS, owned: [], equipped: {}, base: null, paid: [], inv: {}, projects: [], built: [], lab: [], daily: freshDaily() }
 }
 
 export function saveWallet(w: Wallet) {

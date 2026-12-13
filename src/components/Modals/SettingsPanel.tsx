@@ -186,7 +186,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 shrink-0">
               <span className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span>⚙️</span> Settings
+                Settings
               </span>
               <button
                 onClick={onClose}
@@ -201,11 +201,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             <div className="mx-3.5 mt-2.5 grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1 text-[11px] sm:text-xs font-bold shrink-0">
               {(
                 [
-                  ['game', '🎮 Game'],
-                  ['graphics', '🖥️ Look'],
-                  ['sound', '🔊 Audio'],
-                  ['access', '♿ Access'],
-                  ['account', '👤 Me'],
+                  ['game', 'Game'],
+                  ['graphics', 'Look'],
+                  ['sound', 'Audio'],
+                  ['access', 'Access'],
+                  ['account', 'Me'],
                 ] as [Tab, string][]
               ).map(([t, l]) => (
                 <button
@@ -230,11 +230,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                       paused ? 'from-green-400 to-green-600' : 'from-slate-400 to-slate-500'
                     }`}
                   >
-                    {paused ? '▶ Resume game' : '⏸ Pause game'}
+                    {paused ? 'Resume game' : 'Pause game'}
                   </button>
                   {!isHost && (
                     <p className="mb-2 rounded-lg bg-cyan-50 p-2 text-[10px] sm:text-[11px] font-semibold text-cyan-800">
-                      🔗 You joined another tab’s town. World settings come from the host tab.
+                      You joined another tab’s town. World settings come from the host tab.
                     </p>
                   )}
                   <Section title="World">
@@ -251,7 +251,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                           }
                           className="rounded-xl bg-indigo-50 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition active:scale-98"
                         >
-                          {night ? '☀️ Skip to morning' : '🌙 Skip to night'}
+                          {night ? 'Skip to morning' : 'Skip to night'}
                         </button>
                         <button
                           onClick={() =>
@@ -266,12 +266,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                           }
                           className="rounded-xl bg-sky-50 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-100 transition active:scale-98"
                         >
-                          🌧️ Make it rain
+                          Make it rain
                         </button>
                       </div>
                     )}
                   </Section>
-                  <Section title="🛠️ Testing Hacks">
+                  <Section title="Testing Hacks">
                     <button
                       onClick={() => {
                         useGame.getState().addTestPoints(2000)

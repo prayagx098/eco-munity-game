@@ -54,7 +54,7 @@ export function ChatPanel() {
             <MinifigAvatar hair={mate.hair} shirt={mate.shirt} bg="#ffffff" size={34} />
             <div className="flex-1 min-w-0 leading-tight">
               <div className="truncate text-xs sm:text-sm font-bold text-slate-900">{mate.name}</div>
-              <div className="truncate text-[10px] font-semibold text-slate-600">🧑 Player · nearby</div>
+              <div className="truncate text-[10px] font-semibold text-slate-600">Player · nearby</div>
             </div>
             <button onClick={close} className="ml-1 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-white/80 text-xs font-bold text-slate-600 hover:bg-white" title="Close (Esc)">
               ✕
@@ -62,7 +62,7 @@ export function ChatPanel() {
           </div>
 
           <div ref={list} className="flex-1 space-y-1.5 overflow-y-auto bg-slate-50 px-2.5 py-2">
-            <div className="mx-auto w-fit rounded-full bg-green-100 px-2.5 py-0.5 text-[10px] font-bold text-green-700">💚 Be kind: friendly words earn bonus points!</div>
+            <div className="mx-auto w-fit rounded-full bg-green-100 px-2.5 py-0.5 text-[10px] font-bold text-green-700">Be kind: friendly words earn bonus points!</div>
             {msgs.map((m) => {
               const mine = m.from === 'you'
               return (
@@ -71,7 +71,7 @@ export function ChatPanel() {
                     {!mine && <div className="text-[10px] font-bold text-slate-400">{mate.name}</div>}
                     {mine && <div className="text-[10px] font-bold text-indigo-200">{profile.name}</div>}
                     {m.text}
-                    {m.flagged && <div className="mt-0.5 text-[10px] font-semibold text-amber-200">Some words were hidden. Let’s keep chat kind 💚</div>}
+                    {m.flagged && <div className="mt-0.5 text-[10px] font-semibold text-amber-200">Some words were hidden. Let’s keep chat kind</div>}
                   </div>
                 </motion.div>
               )

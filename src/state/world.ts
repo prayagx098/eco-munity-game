@@ -274,10 +274,25 @@ export const LEARNING_BOARD: XZ = [0, -67.2]
 export const LEARNING_FORECOURT: Rect = { x0: -7.5, x1: 7.5, z0: LEARNING_CORNER.z1, z1: LEARNING_FRONT_Z + 0.1 }
 /** the arch over the entrance path */
 export const LEARNING_ARCH_Z = -57
+/**
+ * The Chemistry Research Centre, across the north road from the store: a lab with its back and west walls up
+ * and the front open, so the camera can see inside.
+ */
+export const CHEM_LAB = rect(21, -64, 14, 8)
+/** where you stand to work at the main bench */
+export const LAB_BENCH: XZ = [21, -63.6]
+/** the benches and cupboards inside */
+export const LAB_FURNITURE: Rect[] = [rect(21, -65.2, 5.4, 1.3), rect(16, -66.8, 3.2, 1.2), rect(26.2, -66.8, 2.8, 1.2)]
+export const LAB_WALLS: Rect[] = [
+  { x0: CHEM_LAB.x0, x1: CHEM_LAB.x1, z0: CHEM_LAB.z0, z1: CHEM_LAB.z0 + 0.4 },
+  { x0: CHEM_LAB.x0, x1: CHEM_LAB.x0 + 0.4, z0: CHEM_LAB.z0, z1: CHEM_LAB.z1 },
+]
+
 /** Areas where grass tufts should not grow */
 export const NO_GRASS: Rect[] = [
   BEACH,
   LEARNING_CORNER,
+  CHEM_LAB,
   { x0: -1.5, x1: 1.5, z0: -WORLD_HALF, z1: -24 },
   { x0: ROAD_X - ROAD_W / 2 - WALK_W - 0.3, x1: ROAD_X + ROAD_W / 2 + WALK_W + 0.3, z0: -WORLD_HALF, z1: ROAD_SOUTH },
   SCHOOL_BUILDING,
@@ -547,6 +562,7 @@ export const TREES: [number, number, number][] = TREES_ALL.filter(
     !(x > 9.5 && x < 30.5 && z > -30.5 && z < -10) &&
     !(x > SCHOOL_BUILDING.x0 - 1.5 && x < SCHOOL_BUILDING.x1 + 1.5 && z > SCHOOL_BUILDING.z0 - 1.5 && z < SCHOOL_BUILDING.z1 + 1.5) &&
     !(x > -10 && x < 10 && z < -53 && z > -74) &&
+    !(x > 11 && x < 31 && z < -53 && z > -72) &&
     !(x > 30 && x < 47 && z > -16 && z < -10) &&
     !(x > ECO_HUB.x0 - 3 && x < ECO_HUB.x1 + 3 && z > ECO_HUB.z0 - 3 && z < HUB_YARD.z1 + 3) &&
     !(x > STORE.x0 - 2.5 && x < STORE.x1 + 2.5 && z > STORE.z0 - 2.5 && z < MAKER_YARD.z1 + 2.5),
@@ -566,6 +582,7 @@ function marginTrees(): [number, number, number][] {
     if (z > RIVER.z0 - 2.5 && z < RIVER.z1 + 2.5) continue
     if (x > 53 && z > -25 && z < 31) continue // beach and sea
     if (Math.abs(x) < 12 && z < -53) continue // the Learning Centre and its forecourt
+    if (x > 11 && x < 31 && z < -53 && z > -72) continue // the Chemistry Research Centre
     if (x > 30 && x < 47 && z > -16 && z < -10) continue // the wind farm
     if (x > ECO_HUB.x0 - 4 && x < ECO_HUB.x1 + 4 && z > ECO_HUB.z0 - 4 && z < HUB_YARD.z1 + 4) continue // the Eco Waste Hub
     if (inTownClearing(x, z) || out.some((t) => Math.hypot(t[0] - x, t[1] - z) < 3.2)) continue
@@ -755,6 +772,7 @@ export const ZONES: Zone[] = [
   { id: 'ruins', name: 'The Ancient Valley', emoji: '🏛️', x0: WORLD_MIN_X, x1: WORLD_MAX_X, z0: 92, z1: WORLD_MAX_Z },
   { id: 'store', name: 'CYBERSQUARE Store', emoji: '🛍️', x0: STORE.x0 - 1, x1: STORE.x1 + 1, z0: STORE.z0 - 1, z1: MAKER_YARD.z1 + 0.5 },
   { id: 'beach', name: 'Sunset Beach', emoji: '🏖️', ...BEACH },
+  { id: 'chemlab', name: 'Chemistry Research Centre', emoji: '🧪', x0: 12, x1: 30, z0: -71, z1: -52 },
   { id: 'learning', name: 'Learning Corner', emoji: '📚', x0: -20, x1: 28, z0: -WORLD_HALF, z1: -43 },
   { id: 'meadow', name: 'Butterfly Meadow', emoji: '🦋', x0: 14, x1: WORLD_HALF, z0: 46, z1: WORLD_HALF },
   { id: 'plaza', name: 'Town Plaza', emoji: '🏙️', x0: -10, x1: 10, z0: -7, z1: 7 },
@@ -825,6 +843,7 @@ export const PATHS: Rect[] = [
   { x0: 3, x1: 10, z0: 24.5, z1: 28.5 }, // riverside deck
   { x0: 26, x1: 31, z0: 7, z1: 11 }, // farm bins
   LEARNING_FORECOURT, // paved forecourt
+  { x0: CHEM_LAB.x0, x1: CHEM_LAB.x1, z0: CHEM_LAB.z0, z1: -53 }, // the chemistry lab and its yard
   { x0: LEARNING_CORNER.x0 - 0.5, x1: LEARNING_CORNER.x1 + 0.5, z0: LEARNING_CORNER.z0 - 0.5, z1: LEARNING_CORNER.z1 + 0.5 }, // learning corner deck
 ]
 
@@ -922,6 +941,8 @@ const PROP_RECTS: Rect[] = [
   thin(2.4, LEARNING_FORECOURT.x1, LEARNING_FRONT_Z - 0.2, LEARNING_FRONT_Z + 0.2),
   thin(LEARNING_FORECOURT.x0 - 0.2, LEARNING_FORECOURT.x0 + 0.2, LEARNING_CORNER.z1, LEARNING_FRONT_Z + 0.2),
   thin(LEARNING_FORECOURT.x1 - 0.2, LEARNING_FORECOURT.x1 + 0.2, LEARNING_CORNER.z1, LEARNING_FRONT_Z + 0.2),
+  ...LAB_WALLS,
+  ...LAB_FURNITURE,
   // "road closed" barriers
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, -WORLD_HALF + 1.3, -WORLD_HALF + 1.5),
   thin(ROAD_X - ROAD_W / 2, ROAD_X + ROAD_W / 2, ROAD_SOUTH - 1.5, ROAD_SOUTH - 1.3),

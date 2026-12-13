@@ -48,7 +48,7 @@ export function StoryTracker() {
     return (
       <div className={`${CARD} group border border-amber-400/60 px-2.5 py-2`}>
         <div className="text-[9px] font-bold tracking-wide text-amber-300 uppercase">A mystery in town</div>
-        <div className="mt-0.5 text-xs font-bold text-white">❗ Something has been found</div>
+        <div className="mt-0.5 text-xs font-bold text-white">Something has been found</div>
         <div className="mt-0.5 text-[11px] text-amber-100/80">
           Talk to <b>Nila</b> at the Old School Library (<b>?</b> on the map), or to the archaeologists at the Centre (<b>A</b>). Or just play until you are ready.
         </div>
@@ -64,7 +64,7 @@ export function StoryTracker() {
           {ch.emoji} Level {chapter + 1}: {ch.title}
         </div>
         <button onClick={resume} className="mt-1.5 w-full rounded-lg bg-amber-500 py-1 text-[11px] font-extrabold text-stone-950 hover:bg-amber-400">
-          ▶ Resume mission
+          Resume mission
         </button>
       </div>
     )
@@ -93,10 +93,10 @@ export function StoryTracker() {
       {open &&
         (meet ? (
           <div className="px-2.5 py-2 text-[11px] text-amber-100/90">
-            <b className="text-white">🏛️ Go to the Archaeology Centre.</b> Talk to {GUIDES.filter((g) => meet.includes(g.id)).map((g) => g.name).join(' or ')} (press E). It is marked <b>A</b> on the map.
+            <b className="text-white">Go to the Archaeology Centre.</b> Talk to {GUIDES.filter((g) => meet.includes(g.id)).map((g) => g.name).join(' or ')} (press E). It is marked <b>A</b> on the map.
           </div>
         ) : stage === 'intro' ? (
-          <div className="px-2.5 py-2 text-[11px] text-amber-100/90">📱 News is on the way. Your phone will ring shortly.</div>
+          <div className="px-2.5 py-2 text-[11px] text-amber-100/90">News is on the way. Your phone will ring shortly.</div>
         ) : (
           <ul className="space-y-1 px-2.5 py-2">
             {prog.map(({ obj, have, need, done }) => (
@@ -109,7 +109,7 @@ export function StoryTracker() {
                       {have}/{need}
                     </b>
                   )}
-                  {obj.where && !done && <span className="block text-[10px] text-amber-200/80">📍 {obj.where}</span>}
+                  {obj.where && !done && <span className="block text-[10px] text-amber-200/80">{obj.where}</span>}
                 </span>
                 {!done && stage === 'active' && <HackButton id={obj.id} />}
               </li>
@@ -118,10 +118,10 @@ export function StoryTracker() {
         ))}
       <div className="flex divide-x divide-white/10 border-t border-white/10 text-[10px] font-semibold">
         <button onClick={() => setBook(true)} className="flex-1 py-1 text-amber-200/90 transition-colors hover:bg-white/10">
-          📜 Journal (J)
+          Journal (J)
         </button>
         <button onClick={pause} className="flex-1 py-1 text-white/70 transition-colors hover:bg-white/10">
-          ⏸ Pause mission
+          Pause mission
         </button>
       </div>
     </div>
@@ -189,7 +189,7 @@ export function StoryDialog() {
             </PhoneCard>
           ) : setting === 'journal' ? (
             <motion.div key={key} initial={{ rotateY: -35, opacity: 0, y: 14 }} animate={{ rotateY: 0, opacity: 1, y: 0 }} transition={{ type: 'spring', damping: 18 }} className="journal-page w-full max-w-lg cursor-pointer rounded-xl border-4 border-amber-900/70 p-4 shadow-2xl sm:p-6" style={{ transformPerspective: 900 }}>
-              <div className="font-serif text-[11px] font-bold tracking-widest text-amber-900/80 uppercase">📓 Reading Thorne’s journal</div>
+              <div className="font-serif text-[11px] font-bold tracking-widest text-amber-900/80 uppercase">Reading Thorne’s journal</div>
               <p className="handwritten mt-2 text-lg leading-relaxed text-indigo-950 sm:text-xl">
                 <Typed text={text} shown={shown} />
               </p>
@@ -265,7 +265,7 @@ function PhoneCard({ name, emoji, color, controls, children }: { name: string; e
         <span className="min-w-0 flex-1">
           <span className="block text-sm leading-tight font-extrabold">{name}</span>
           <span className="block text-[11px] font-semibold text-emerald-400">
-            📞 On a call · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+            On a call · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
           </span>
         </span>
       </div>
@@ -322,10 +322,10 @@ export function IncomingCall() {
           </div>
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             <button onClick={later} className="rounded-full bg-slate-700 py-2 text-xs font-bold hover:bg-slate-600">
-              ⏰ In a bit
+              In a bit
             </button>
             <button onClick={answer} className="rounded-full bg-emerald-600 py-2 text-xs font-extrabold hover:bg-emerald-500">
-              📞 Answer (F)
+              Answer (F)
             </button>
           </div>
         </motion.div>
@@ -369,7 +369,7 @@ export function StoryBook() {
             {/* cover title */}
             <div className="mb-2 flex items-center justify-between gap-2 px-1">
               <div className="min-w-0">
-                <h2 className="font-serif text-base font-bold tracking-wide text-amber-200 sm:text-xl">📓 The Lost Chronicles of Thorne</h2>
+                <h2 className="font-serif text-base font-bold tracking-wide text-amber-200 sm:text-xl">The Lost Chronicles of Thorne</h2>
                 <div className="text-[11px] text-amber-100/70">
                   Secrets of the Sunken Sanctuary · {completed.length}/{CHAPTERS.length} relics ·{' '}
                   {saved === 'offline' ? '⚠️ offline mode' : saved === 'error' ? '⚠️ save error' : saved === 'saving' || saved === 'loading' ? '☁️ saving…' : '☁️ synced'}
@@ -443,10 +443,10 @@ export function StoryBook() {
                         {pagesOf(c, found, done)
                           .filter((p) => p.got)
                           .map((p) => (
-                            <p key={p.text} className="handwritten mt-1 text-[12px] leading-snug text-indigo-900/90">📜 {p.text}</p>
+                            <p key={p.text} className="handwritten mt-1 text-[12px] leading-snug text-indigo-900/90">{p.text}</p>
                           ))}
                         {done ? (
-                          <p className="mt-1 text-[11px] text-emerald-900">💡 <b>Field note:</b> {c.fact}</p>
+                          <p className="mt-1 text-[11px] text-emerald-900"><b>Field note:</b> {c.fact}</p>
                         ) : (
                           <ul className="mt-1.5 space-y-0.5 text-[11px] text-amber-950">
                             {c.objectives.map((o) => (

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { EXPERIMENTS, EXPERIMENT_COINS } from './lab'
 import {
   BADGES,
   QUIZ,
@@ -14,7 +15,7 @@ import {
   type TaskKind,
   type TrashType,
 } from './gameData'
-import { BIN_SLOTS, HEAPS, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, GUIDES, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
+import { BIN_SLOTS, HEAPS, LAB_BENCH, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, GUIDES, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
 import { isGrown, makeRoomForTrees } from './forest'
 import { useMeta } from './meta'
 import { conversation, act, ball, binSparkleState, companionPos, dress, duckFeeds, emitBurst, fetchStick, lastBellRing, npcPositions, player, remotePlayers, wobbleBinState } from './sceneRegistry'
@@ -124,7 +125,7 @@ export interface Weather {
   storm: boolean
 }
 
-export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle'
+export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle' | 'lab'
 
 export interface FootballMatch {
   red: number
@@ -510,6 +511,11 @@ export interface GameState {
   dumpProject: (id: string) => void
   binOpen: boolean
   setBin: (o?: boolean) => void
+  /** the Chemistry Research Centre's bench */
+  labOpen: boolean
+  setLab: (o: boolean) => void
+  /** note a finished experiment; true (and coins) the first time only */
+  labDiscover: (id: string) => boolean
   processJobs: () => void
 
   /* Pillar 2 Features */
@@ -681,6 +687,7 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
     for (const h of HEAPS) if (s.heaps[h.id]) add(dist(h.x, h.z), 2.0, { kind: 'turn', targetId: h.id, label: 'Turn the compost heap', emoji: '🪱', x: h.x, z: h.z })
     for (const v of s.vehicles) add(dist(v.x, v.z), 2.2, { kind: 'ride', targetId: v.id, label: `Hop on the ${VEHICLES[v.kind].name}`, emoji: VEHICLES[v.kind].emoji, x: v.x, z: v.z })
     add(Math.hypot(ball.x - px, ball.z - pz), 1.7, { kind: 'kick', targetId: 'ball', label: 'Kick the football', emoji: '⚽', x: ball.x, z: ball.z })
+    add(dist(LAB_BENCH[0], LAB_BENCH[1]), 3, { kind: 'lab', targetId: 'lab', label: 'Do an experiment', emoji: '🧪', x: LAB_BENCH[0], z: LAB_BENCH[1] })
     add(dist(LEARNING_BOARD[0], LEARNING_BOARD[1]), 2.4, { kind: 'look', targetId: 'board', label: 'Learn something new', emoji: '💡', x: LEARNING_BOARD[0], z: LEARNING_BOARD[1] })
     for (const n of STATIC_NPCS) {
       add(dist(n.x, n.z), 2.3, { kind: 'talk', targetId: n.id, label: `Talk to ${n.name}`, emoji: '💬', x: n.x, z: n.z })
@@ -937,6 +944,18 @@ export const useGame = create<GameState>()((set, get) => {
       return 'ok'
     },
     binOpen: false,
+    labOpen: false,
+    setLab: (o) => set({ labOpen: o }),
+    labDiscover: (id) => {
+      const w = get().wallet
+      const e = EXPERIMENTS.find((x) => x.id === id)
+      if (!e || w.lab.includes(id)) return false
+      const wallet = { ...w, coins: w.coins + EXPERIMENT_COINS[e.level], lab: [...w.lab, id] }
+      saveWallet(wallet)
+      set({ wallet })
+      sfx('discover')
+      return true
+    },
     quiz: null,
     answerQuiz: (choice) => {
       const i = get().quiz
@@ -1604,6 +1623,8 @@ export const useGame = create<GameState>()((set, get) => {
           return get().dispatch({ kind: 'lights', id: n.targetId })
         case 'tap':
           return get().dispatch({ kind: 'tap', id: n.targetId })
+        case 'lab':
+          return set({ labOpen: true })
         case 'look':
           set({ quiz: Math.floor(Math.random() * QUIZ.length) })
           return get().dispatch({ kind: 'look' })

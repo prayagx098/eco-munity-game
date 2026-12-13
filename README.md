@@ -83,6 +83,7 @@ Positions are in `src/state/world.ts` and `src/state/storySites.ts`.
 | 🔭 Wildlife watching | Look through the telescope at Lookout Point (north of the Eco Center) for an eco fact and points |
 | 🏖️ Beach | Chat with Lifeguard Lee, sort beach litter, feed the seagulls |
 | 🪙 Coins & shop | Coins come from finishing tasks (and a bonus for each challenge). Spend them in the Eco Shop (**P**) on clothes, shoes, hats, glasses, capes and more |
+| 🧪 Chemistry Research Centre | Across the north road from the store. Put on safety gear, mix school-safe materials in the beaker and fill a notebook of 22 experiments |
 | 💬 Talk | Villagers and guides share eco facts and feelings |
 | ⚽ CYBERSQUARE school football | The school behind Maple Street has one gate in its north wall and a walkway around a big pitch. Walk into the ball to dribble it or press E to kick, and score between the posts. The ball can be taken out of the gate |
 | 🐶 The town dog | Walk up and press E to make friends; then it follows you |
@@ -95,7 +96,7 @@ the address: `?room=class7`. Everyone who opens that address shares it.
 | | Shared by everyone in the room | Your own |
 | --- | --- | --- |
 | Town, litter, garden, trees, weather | ✓ | |
-| Chat, voice, gifts | ✓ | |
+| Chat, gifts | ✓ | |
 | Missions, journal, puzzles, phone calls | | ✓ |
 | Eco jobs counted towards a mission | | ✓ (only what you do yourself) |
 | The bridge into the valley | | ✓ (comes down when you solve its puzzle) |

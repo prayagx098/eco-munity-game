@@ -22,7 +22,7 @@ export function QuizModal() {
         <motion.div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-3 sm:p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close}>
           <motion.div initial={{ scale: 0.95, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }} onClick={(e) => e.stopPropagation()} className="glass-light w-full max-w-[min(90vw,21rem)] sm:max-w-sm overflow-hidden rounded-2xl sm:rounded-3xl shadow-2xl" role="dialog" aria-label="Learning Corner quiz">
             <div className="bg-emerald-700 px-4 py-2.5 text-white">
-              <div className="text-[10px] sm:text-xs font-semibold tracking-wide uppercase opacity-85">📚 Learning Corner</div>
+              <div className="text-[10px] sm:text-xs font-semibold tracking-wide uppercase opacity-85">Learning Corner</div>
               <div className="text-sm sm:text-base font-bold leading-snug">{q.q}</div>
             </div>
             <div className="space-y-1.5 p-3 sm:p-4">

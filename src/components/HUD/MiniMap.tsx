@@ -12,6 +12,7 @@ import {
   BARN,
   BEACH,
   LEARNING_CORNER,
+  CHEM_LAB,
   SEA,
   BIN_SLOTS,
   SCHOOL_BUILDING,
@@ -199,6 +200,7 @@ const MapStatic = memo(function MapStatic({ dot }: { dot: number }) {
         <rect x={BEACH.x0} y={BEACH.z0} width={BEACH.x1 - BEACH.x0} height={BEACH.z1 - BEACH.z0} fill="#f2dc9b" />
         <rect x={SEA.x0} y={SEA.z0} width={SEA.x1 - SEA.x0} height={SEA.z1 - SEA.z0} fill="#3fa9e0" />
         {R(LEARNING_CORNER, '#b9773e')}
+        {R(CHEM_LAB, '#0891b2')}
         {/* road + paths */}
         <rect x={ROAD_X - ROAD_W / 2} y={-W} width={ROAD_W} height={W + ROAD_SOUTH} fill="#55565e" />
         {ROADS_EW.map((r) => (
@@ -425,7 +427,7 @@ export function BigMap() {
             </div>
             <div className="w-full shrink-0 md:w-48 text-xs sm:text-sm">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <h2 className="text-base sm:text-lg font-bold">🗺️ Town Map</h2>
+                <h2 className="text-base sm:text-lg font-bold">Town Map</h2>
                 <button onClick={() => toggle(false)} className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100">✕</button>
               </div>
               <div className="mt-1.5 text-xs font-semibold text-slate-500">

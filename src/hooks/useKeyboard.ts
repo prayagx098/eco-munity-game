@@ -42,6 +42,7 @@ export function useKeyboard() {
         else if (s.goodsCounter) s.setGoodsCounter(0)
         else if (s.invOpen) s.setInv(false)
         else if (s.binOpen) s.setBin(false)
+        else if (s.labOpen) s.setLab(false)
         else if (s.quiz !== null) s.closeQuiz()
         else if (useUI.getState().tasksOpen || useUI.getState().helpOpen) {
           useUI.getState().setTasks(false)

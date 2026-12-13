@@ -1,5 +1,4 @@
 import { CompassArrow } from './CompassArrow'
-import { VoiceBar } from './VoiceBar'
 import { lazy, Suspense, useState } from 'react'
 import { useGame } from '../../state/gameStore'
 import { StatsBar } from './StatsBar'
@@ -23,6 +22,7 @@ const GoodsModal = lazy(() => import('../Modals/StoreModals').then((m) => ({ def
 const QuizModal = lazy(() => import('../Modals/QuizModal').then((m) => ({ default: m.QuizModal })))
 const QuizBowlModal = lazy(() => import('../Modals/QuizBowlModal').then((m) => ({ default: m.QuizBowlModal })))
 const InventoryModal = lazy(() => import('../Modals/MakerModals').then((m) => ({ default: m.InventoryModal })))
+const LabModal = lazy(() => import('../Modals/LabModal').then((m) => ({ default: m.LabModal })))
 const BinModal = lazy(() => import('../Modals/MakerModals').then((m) => ({ default: m.BinModal })))
 const SettingsPanel = lazy(() => import('../Modals/SettingsPanel').then((m) => ({ default: m.SettingsPanel })))
 
@@ -86,7 +86,6 @@ export function HUD() {
       </div>
 
       <TaskPopup />
-      <VoiceBar />
       <CinematicOverlay />
       <StoryBook />
       <PuzzlePanel />
@@ -97,6 +96,7 @@ export function HUD() {
       <GoodsModal />
       <InventoryModal />
       <BinModal />
+      <LabModal />
       <QuizModal />
       <QuizBowlModal />
       <HelpPopup />
@@ -106,7 +106,7 @@ export function HUD() {
       {paused && (
         <div className="pointer-events-auto absolute inset-0 flex items-center justify-center bg-slate-950/40">
           <button onClick={togglePause} className="glass px-8 py-3 text-lg font-semibold hover:bg-white/10">
-            ⏸ Paused · tap to resume
+            Paused · tap to resume
           </button>
         </div>
       )}

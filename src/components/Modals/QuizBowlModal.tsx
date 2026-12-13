@@ -92,7 +92,7 @@ export function QuizBowlModal() {
 
               <p className="text-xs text-slate-300 mb-5">
                 {bowl.score >= 4
-                  ? '🌟 Amazing! You are an official Eco Quiz Master!'
+                  ? 'Amazing! You are an official Eco Quiz Master!'
                   : 'Great effort! Review the lessons at the Learning Corner and try again!'}
               </p>
 
@@ -101,7 +101,7 @@ export function QuizBowlModal() {
                   onClick={restart}
                   className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-2.5 text-xs font-bold text-slate-950 shadow-md hover:from-amber-400 hover:to-amber-500"
                 >
-                  🔄 Play Again
+                  Play Again
                 </button>
                 <button
                   onClick={close}
@@ -118,7 +118,7 @@ export function QuizBowlModal() {
               <div className="relative border-b border-white/10 bg-slate-950 px-4 py-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                    🏆 Eco Quiz Bowl
+                    Eco Quiz Bowl
                   </span>
                   <div className="flex items-center gap-2">
                     {bowl.streak > 1 && (
@@ -198,7 +198,7 @@ export function QuizBowlModal() {
                   }`}
                 >
                   <div className="font-bold flex items-center gap-1.5 mb-0.5">
-                    {feedback === 'right' ? '🎉 Correct!' : '❌ Incorrect!'}
+                    {feedback === 'right' ? 'Correct!' : '❌ Incorrect!'}
                   </div>
                   {q?.fact}
                 </div>
