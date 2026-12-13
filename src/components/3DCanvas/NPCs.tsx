@@ -82,6 +82,12 @@ function actPose(kind: string, p: number, t: number): { lean: number; aL: number
     case 'plant':
     case 'pickup':
       return { lean: 0.55 * e, aL: -1.0 * e, aR: -1.0 * e }
+    case 'pour': // tip something into the beaker with both hands
+      return { lean: 0.2 * hold, aL: -1.0 * hold, aR: -1.85 * hold }
+    case 'stir': // small quick circles with the rod
+      return { lean: 0.28 * hold, aL: -0.9 * hold, aR: -1.35 * hold + Math.sin(t * 14) * 0.25 * hold }
+    case 'reach': // fix a wire on the bench
+      return { lean: 0.32 * e, aL: -0.55 * e, aR: -1.35 * e + Math.sin(t * 18) * 0.08 * e }
     case 'lights':
       return { lean: 0.05 * e, aL: 0, aR: -2.6 * e }
     case 'bin': // toss forward

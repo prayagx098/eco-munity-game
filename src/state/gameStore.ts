@@ -516,6 +516,8 @@ export interface GameState {
   setLab: (o: boolean) => void
   /** note a finished experiment; true (and coins) the first time only */
   labDiscover: (id: string) => boolean
+  /** a right answer to the question after an experiment pays once */
+  labQuiz: (id: string) => boolean
   processJobs: () => void
 
   /* Pillar 2 Features */
@@ -946,6 +948,16 @@ export const useGame = create<GameState>()((set, get) => {
     binOpen: false,
     labOpen: false,
     setLab: (o) => set({ labOpen: o }),
+    labQuiz: (id) => {
+      const w = get().wallet
+      const key = `quiz:${id}`
+      if (w.lab.includes(key)) return false
+      const wallet = { ...w, coins: w.coins + 5, lab: [...w.lab, key] }
+      saveWallet(wallet)
+      set({ wallet })
+      sfx('discover')
+      return true
+    },
     labDiscover: (id) => {
       const w = get().wallet
       const e = EXPERIMENTS.find((x) => x.id === id)

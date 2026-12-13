@@ -1,19 +1,28 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../../state/gameStore'
 import { sfx } from '../../audio/audio'
-import { ACTIONS, EXPERIMENTS, EXPERIMENT_COINS, SUB, SUBSTANCES, colorOf, findExperiment, needsWasteJar, phOf, unsafe, type Action, type Experiment, type Fx, type Substance } from '../../state/lab'
+import { ACTIONS, EXPERIMENTS, EXPERIMENT_COINS, GROUPS, REACTIVE, SUB, SUBSTANCES, colorOf, findExperiment, needsWasteJar, phOf, unsafe, unsafeMix, type Action, type Experiment, type Fx, type Substance } from '../../state/lab'
 import { Icon } from '../UI/Icons'
-import { Beaker, Jar, SafetyArt } from '../art/LabArt'
+import { Jar, SafetyArt } from '../art/LabArt'
+import { BEAKER, Lab3D, STAND, type Pour } from '../studio/Lab3D'
+import { Studio, gesture, type Gesture, type ViewId } from '../studio/Studio'
 
 const GEAR = [
   { id: 'goggles', name: 'Safety goggles', why: 'Protect your eyes from splashes.' },
   { id: 'gloves', name: 'Gloves', why: 'Keep chemicals off your skin.' },
   { id: 'coat', name: 'Lab coat', why: 'Protects your clothes and arms.' },
 ] as const
-const GROUPS = ['Kitchen liquids', 'Powders & solids', 'Lab bottles'] as const
 const PH_COLORS = ['#dc2626', '#ef4444', '#f97316', '#fb923c', '#facc15', '#d9f99d', '#86efac', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#6366f1', '#7c3aed', '#6d28d9', '#4c1d95']
 /** most things the beaker holds */
 const FULL = 5
+
+let pours = 0
+/** the three answers in an order that stays the same for this experiment */
+const shuffled = (e: Experiment) => {
+  const n = [...e.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3
+  const list = [1, 2, 3].map((i) => [e.quiz[i as 1], i] as const)
+  return [...list.slice(n), ...list.slice(0, n)]
+}
 
 /** dressed once, ready for the rest of the visit */
 let dressed = false
@@ -48,8 +57,10 @@ function Gear({ onReady }: { onReady: () => void }) {
 }
 
 function Lab() {
-  const done = useGame((s) => s.wallet.lab)
+  const lab = useGame((s) => s.wallet.lab)
+  const done = EXPERIMENTS.filter((e) => lab.includes(e.id)).map((e) => e.id)
   const discover = useGame((s) => s.labDiscover)
+  const answer = useGame((s) => s.labQuiz)
   const [items, setItems] = useState<string[]>([])
   const [action, setAction] = useState<Action | undefined>()
   const [exp, setExp] = useState<Experiment | undefined>()
@@ -58,123 +69,216 @@ function Lab() {
   const [strip, setStrip] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   const [help, setHelp] = useState<string | null>(null)
-  const [run, setRun] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [view, setView] = useState<ViewId>('front')
+  const [move, setMove] = useState<Gesture | null>(null)
+  const [pour, setPour] = useState<Pour | null>(null)
+  const [notes, setNotes] = useState(false)
+  const [shelf, setShelf] = useState<(typeof GROUPS)[number]>(GROUPS[0])
+  const [find, setFind] = useState('')
+  const q = find.trim().toLowerCase()
+  const jars = SUBSTANCES.filter((s) => (q ? s.name.toLowerCase().includes(q) : s.group === shelf))
+  // what the beaker will do once the character has finished pouring or stirring
+  const pending = useRef<{ run: () => void; timer: number } | null>(null)
+  const contents = useRef<string[]>([])
+  const finish = () => {
+    const p = pending.current
+    if (!p) return
+    window.clearTimeout(p.timer)
+    pending.current = null
+    p.run()
+  }
+  useEffect(() => () => window.clearTimeout(pending.current?.timer), [])
 
   /** see what the beaker does now */
-  const react = (next: string[], act?: Action) => {
-    const e = findExperiment(next, act)
-    setItems(next)
-    setAction(act)
-    setExp(e)
-    setFresh(!!e && discover(e.id))
-    setRun((r) => r + 1)
-    if (e) sfx('splash')
+  const react = (next: string[], act: Action | undefined, after: number) => {
+    finish()
+    contents.current = next
+    setExp(undefined)
+    setFresh(false)
+    setPicked(null)
+    const run = () => {
+      const e = findExperiment(next, act)
+      setItems(next)
+      setAction(act)
+      setExp(e)
+      setFresh(!!e && discover(e.id))
+      if (e) {
+        sfx('splash')
+        setMove(gesture('cheer'))
+      }
+    }
+    pending.current = { run, timer: window.setTimeout(finish, after) }
   }
   const add = (s: Substance) => {
     setStrip(false)
-    if (items.includes(s.id)) return setWarn(`${s.name} is already in the beaker.`)
-    if (items.length >= FULL) return setWarn('The beaker is full. Empty it to start a new experiment.')
-    setWarn(null)
+    if (contents.current.includes(s.id)) return setWarn(`${s.name} is already in the beaker.`)
+    if (contents.current.length >= FULL) return setWarn('The beaker is full. Empty it to start a new experiment.')
+    const no = unsafeMix([...contents.current, s.id])
+    if (no) return (sfx('wrong'), setWarn(no))
+    setWarn(REACTIVE.includes(s.id) ? `Teacher demonstration: real ${s.name.toLowerCase()} is only handled by a teacher, with tongs, behind a safety screen. Never touch it.` : null)
     sfx('plant')
-    react([...items, s.id])
+    setPour({ sub: s.id, id: ++pours })
+    setMove(gesture('pour'))
+    react([...contents.current, s.id], undefined, 850)
   }
   const act = (a: Action) => {
-    if (!items.length) return setWarn('Put something in the beaker first.')
-    const stop = unsafe(items, a)
+    if (!contents.current.length) return setWarn('Put something in the beaker first.')
+    const stop = unsafe(contents.current, a)
     if (stop) return (sfx('wrong'), setWarn(stop))
     setWarn(null)
-    react(items, a)
+    setPour(null)
+    setMove(gesture(a === 'stir' || a === 'magnet' ? 'stir' : 'reach'))
+    setStrip(false)
+    setItems(contents.current)
+    setAction(a)
+    react(contents.current, a, 1100)
   }
   const empty = () => {
-    setWarn(needsWasteJar(items) ? 'Poured into the chemical waste jar. Lab chemicals never go down the sink.' : null)
+    finish()
+    setWarn(needsWasteJar(contents.current) ? 'Poured into the chemical waste jar. Lab chemicals never go down the sink.' : null)
+    contents.current = []
     setItems([])
     setAction(undefined)
     setExp(undefined)
     setFresh(false)
     setStrip(false)
+    setPour(null)
   }
 
   const ph = phOf(items)
   const fx: Fx[] = exp?.fx ?? (action === 'heat' && items.includes('water') ? ['steam', 'bubbles'] : [])
   const nothing = !exp && !!action && items.length > 0
+  const temp = exp?.temp ?? (action === 'heat' && items.includes('water') ? 100 : items.includes('ice') ? 0 : 25)
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
       {/* the shelf */}
-      <aside className="order-2 shrink-0 bg-slate-800/70 p-3 lg:order-1 lg:w-72 lg:overflow-y-auto">
-        {GROUPS.map((g) => (
-          <div key={g} className="mb-3">
-            <div className="mb-1.5 text-[11px] font-extrabold tracking-wide text-cyan-300 uppercase">{g}</div>
-            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-3">
-              {SUBSTANCES.filter((s) => s.group === g).map((s) => (
-                <button key={s.id} data-sub={s.id} title={s.note} onClick={() => add(s)} className={`rounded-xl p-1.5 text-center transition hover:bg-slate-700 active:scale-95 ${items.includes(s.id) ? 'bg-cyan-500/25 ring-2 ring-cyan-400' : 'bg-slate-800'}`}>
-                  <Jar sub={s} className="mx-auto h-11 w-11" />
-                  <div className="mt-0.5 text-[10px] leading-tight font-semibold text-slate-200">{s.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </aside>
-
-      {/* the bench */}
-      <div className="order-1 flex min-w-0 shrink-0 flex-col items-center gap-3 p-3 lg:order-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto">
-        <div className="flex min-h-[1.75rem] flex-wrap justify-center gap-1.5">
-          {items.map((i) => (
-            <span key={i} className="rounded-full bg-slate-700 px-3 py-1 text-xs font-bold text-white">
-              {SUB[i].name}
-            </span>
-          ))}
-          {!items.length && <span className="text-sm text-slate-400">Tap a jar on the shelf to pour it into the beaker</span>}
-        </div>
-        <Beaker key={run} items={items} color={exp?.color ?? colorOf(items)} fx={fx} action={action} className="h-48 w-full max-w-sm shrink-0 lg:h-[min(38vh,20rem)] lg:min-h-[13rem]" />
-        <div className="flex flex-wrap justify-center gap-2">
-          {ACTIONS.map((a) => (
-            <button key={a.id} data-action={a.id} title={a.hint} onClick={() => act(a.id)} className={`rounded-xl px-3.5 py-2 text-sm font-bold transition active:scale-95 ${action === a.id ? 'bg-amber-300 text-slate-900' : 'bg-slate-700 text-white hover:bg-slate-600'}`}>
-              {a.name}
+      <aside className="order-2 flex shrink-0 flex-col bg-slate-800/70 p-3 lg:order-1 lg:w-72 lg:min-h-0">
+        <input value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder={`Search ${SUBSTANCES.length} chemicals…`} className="w-full rounded-xl bg-slate-900 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:ring-2 focus:ring-cyan-400" />
+        <div className="my-2 flex gap-1 overflow-x-auto lg:flex-wrap">
+          {GROUPS.map((g) => (
+            <button key={g} data-shelf={g} onClick={() => (setShelf(g), setFind(''))} className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap ${shelf === g && !q ? 'bg-cyan-400 text-slate-900' : 'bg-slate-900 text-slate-300 hover:bg-slate-700'}`}>
+              {g}
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <button onClick={() => (ph === null ? setWarn('pH paper needs a watery liquid to test.') : (setWarn(null), setStrip(true)))} className="rounded-xl border border-cyan-500 px-3.5 py-2 text-sm font-bold text-cyan-200 hover:bg-cyan-500/20">
+        <div className="grid grid-cols-4 content-start gap-1.5 sm:grid-cols-6 lg:min-h-0 lg:flex-1 lg:grid-cols-3 lg:overflow-y-auto">
+          {jars.map((s) => (
+            <button key={s.id} data-sub={s.id} title={s.note} draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', s.id)} onClick={() => add(s)} className={`rounded-xl p-1.5 text-center transition hover:bg-slate-700 active:scale-95 ${items.includes(s.id) ? 'bg-cyan-500/25 ring-2 ring-cyan-400' : 'bg-slate-800'}`}>
+              <Jar sub={s} className="mx-auto h-11 w-11" />
+              <div className="mt-0.5 text-[10px] leading-tight font-semibold text-slate-200">{s.name}</div>
+            </button>
+          ))}
+          {!jars.length && <div className="col-span-full py-4 text-center text-xs text-slate-400">No chemical by that name.</div>}
+        </div>
+      </aside>
+
+      {/* the bench, in 3D */}
+      <div className="order-1 flex min-w-0 shrink-0 flex-col lg:order-2 lg:min-h-0 lg:flex-1 lg:shrink">
+        <Studio
+          lab
+          className="h-[46vh] shrink-0 lg:h-auto lg:min-h-0 lg:flex-1"
+          views={['front', 'shoulder', 'first', 'close']}
+          view={view}
+          setView={setView}
+          focus={[BEAKER[0], BEAKER[1] + 0.22, BEAKER[2]]}
+          stand={STAND}
+          action={move}
+          onDropItem={(id) => SUB[id] && add(SUB[id])}
+          overlay={
+            <>
+              <div className="pointer-events-none absolute top-11 right-2 left-2 flex flex-wrap justify-end gap-1">
+                {items.map((i) => (
+                  <span key={i} className="rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-bold text-white">
+                    {SUB[i].name}
+                  </span>
+                ))}
+              </div>
+              <div className="pointer-events-none absolute bottom-2 left-2 rounded-xl bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-white">
+                Temperature <span className={temp > 40 ? 'text-rose-300' : temp < 10 ? 'text-cyan-300' : 'text-amber-200'}>{temp} °C</span>
+              </div>
+              <button onClick={() => setNotes(!notes)} className="absolute right-2 bottom-2 rounded-xl bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-amber-950 shadow hover:bg-amber-200">
+                Notebook {done.length}/{EXPERIMENTS.length}
+              </button>
+              {!items.length && !pour && <div className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-xs font-semibold text-white/80">Tap a jar, or drag it onto the bench</div>}
+              <div className="pointer-events-none absolute inset-x-2 bottom-12 flex flex-col items-center gap-2">
+                {warn && <div className="max-w-md rounded-2xl border border-amber-400 bg-slate-900/90 p-3 text-center text-sm font-semibold text-amber-200">{warn}</div>}
+                {nothing && !warn && !pending.current && <div className="max-w-md rounded-2xl bg-slate-900/85 p-3 text-center text-sm text-slate-200">Nothing new happens. Try another mix, or another action.</div>}
+                {strip && ph !== null && (
+                  <div className="w-full max-w-md rounded-2xl bg-slate-900/90 p-3">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-200">
+                      <span>pH {Math.round(ph)}</span>
+                      <span>{ph < 6 ? 'Acid' : ph > 7.5 ? 'Base' : 'Neutral'}</span>
+                    </div>
+                    <div className="mt-2 flex gap-0.5">
+                      {PH_COLORS.map((c, i) => (
+                        <div key={c} className="flex-1 text-center">
+                          <div className={`h-5 rounded ${i === Math.round(ph) ? 'scale-y-150 ring-2 ring-white' : 'opacity-50'}`} style={{ background: c }} />
+                          <div className="mt-1 text-[9px] text-slate-400">{i}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {exp && (
+                <div data-result={exp.id} className="absolute top-20 right-2 max-h-[calc(100%-8.5rem)] w-72 max-w-[calc(100%-1rem)] overflow-y-auto rounded-2xl bg-white p-3.5 text-left shadow-2xl">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-extrabold text-slate-900">{exp.name}</div>
+                    <button onClick={() => setExp(undefined)} aria-label="Hide result" className="text-slate-400 hover:text-slate-700">
+                      <Icon name="x" size={14} />
+                    </button>
+                  </div>
+                  {exp.demo && <span className="mt-1 mr-1 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-extrabold text-rose-700">Teacher demonstration only</span>}
+                  {fresh && <span className="mt-1 inline-block rounded-full bg-amber-300 px-2 py-0.5 text-[11px] font-extrabold text-amber-950">New! +{EXPERIMENT_COINS[exp.level]} coins</span>}
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{exp.why}</p>
+                  <div className="mt-2.5 border-t border-slate-100 pt-2">
+                    <div className="text-xs font-extrabold text-slate-900">{exp.quiz[0]}</div>
+                    <div className="mt-1.5 space-y-1">
+                      {shuffled(exp).map(([text, n]) => (
+                        <button
+                          key={text}
+                          data-answer={n === 1 ? 'right' : 'wrong'}
+                          disabled={picked === 1}
+                          onClick={() => {
+                            setPicked(n)
+                            if (n === 1) answer(exp.id)
+                            else sfx('wrong')
+                          }}
+                          className={`w-full rounded-lg border px-2.5 py-1.5 text-left text-xs font-semibold ${picked === n ? (n === 1 ? 'border-emerald-400 bg-emerald-100 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-600') : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}
+                        >
+                          {text}
+                        </button>
+                      ))}
+                    </div>
+                    {picked === 1 && <div className="mt-1.5 text-xs font-bold text-emerald-600">Correct!</div>}
+                    {picked !== null && picked !== 1 && <div className="mt-1.5 text-xs font-bold text-rose-500">Not quite. Look again and try once more.</div>}
+                  </div>
+                </div>
+              )}
+            </>
+          }
+        >
+          <Lab3D items={items} color={exp?.color ?? colorOf(items)} fx={fx} action={action} temp={temp} pour={pour} flame={exp?.flame} deposit={exp?.deposit} />
+        </Studio>
+        <div className="flex shrink-0 flex-wrap justify-center gap-1.5 bg-slate-900 p-2">
+          {ACTIONS.map((a) => (
+            <button key={a.id} data-action={a.id} title={a.hint} onClick={() => act(a.id)} className={`rounded-xl px-3 py-2 text-xs font-bold transition active:scale-95 ${action === a.id ? 'bg-amber-300 text-slate-900' : 'bg-slate-700 text-white hover:bg-slate-600'}`}>
+              {a.name}
+            </button>
+          ))}
+          <button onClick={() => (ph === null ? setWarn('pH paper needs a watery liquid to test.') : (setWarn(null), setStrip(!strip)))} className="rounded-xl border border-cyan-500 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/20">
             Test with pH paper
           </button>
-          <button onClick={empty} disabled={!items.length} className="rounded-xl border border-slate-600 px-3.5 py-2 text-sm font-bold text-slate-300 hover:bg-slate-700 disabled:opacity-40">
+          <button onClick={empty} disabled={!items.length && !pour} className="rounded-xl border border-slate-600 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-slate-700 disabled:opacity-40">
             {needsWasteJar(items) ? 'Pour into waste jar' : 'Empty beaker'}
           </button>
         </div>
-
-        {strip && ph !== null && (
-          <div className="w-full max-w-md rounded-2xl bg-slate-800 p-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-200">
-              <span>pH {Math.round(ph)}</span>
-              <span>{ph < 6 ? 'Acid' : ph > 7.5 ? 'Base' : 'Neutral'}</span>
-            </div>
-            <div className="mt-2 flex gap-0.5">
-              {PH_COLORS.map((c, i) => (
-                <div key={c} className="flex-1 text-center">
-                  <div className={`h-5 rounded ${i === Math.round(ph) ? 'scale-y-150 ring-2 ring-white' : 'opacity-50'}`} style={{ background: c }} />
-                  <div className="mt-1 text-[9px] text-slate-400">{i}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {warn && <div className="w-full max-w-md rounded-2xl border border-amber-400 bg-amber-400/15 p-3 text-center text-sm font-semibold text-amber-200">{warn}</div>}
-        {nothing && !warn && <div className="w-full max-w-md rounded-2xl bg-slate-800 p-3 text-center text-sm text-slate-300">Nothing new happens. Try another mix, or another action.</div>}
-        {exp && (
-          <div data-result={exp.id} className="w-full max-w-md rounded-2xl bg-white p-4 text-left shadow-xl">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-base font-extrabold text-slate-900">{exp.name}</div>
-              {fresh && <span className="shrink-0 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-extrabold text-amber-950">New! +{EXPERIMENT_COINS[exp.level]} coins</span>}
-            </div>
-            <p className="mt-1 text-sm leading-relaxed text-slate-700">{exp.why}</p>
-          </div>
-        )}
       </div>
 
       {/* the research notebook */}
-      <aside className="order-3 shrink-0 bg-amber-50 p-3 lg:w-80 lg:overflow-y-auto">
+      <aside className={`order-3 shrink-0 bg-amber-50 p-3 lg:w-80 lg:overflow-y-auto ${notes ? '' : 'hidden'}`}>
         <div className="flex items-baseline justify-between">
           <div className="text-base font-extrabold text-amber-950">Research notebook</div>
           <div className="text-xs font-bold text-amber-700">

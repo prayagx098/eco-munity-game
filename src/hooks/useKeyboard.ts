@@ -63,6 +63,8 @@ export function useKeyboard() {
         return
       }
       if (e.repeat) return
+      // the workshop and the lab have their own cameras
+      if (e.code === 'KeyV' && (s.invOpen || s.labOpen)) return
       switch (e.code) {
         case 'KeyE':
           e.preventDefault()
