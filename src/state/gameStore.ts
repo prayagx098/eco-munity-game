@@ -15,7 +15,8 @@ import {
   type TaskKind,
   type TrashType,
 } from './gameData'
-import { BIN_SLOTS, HEAPS, LAB_BENCH, WORK_BENCH, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, GUIDES, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
+import { BIN_SLOTS, HEAPS, LEARNING_BOARD, VEHICLES, MAKER_PADS, MAKER_YARD, initialVehicles, tidyVehicles, RESPAWN_DELAY, SCHOOL_NAME, BIN_CAP, TRUCK_INFO, jobTimes, type VehicleEntity, type VehicleKind, GARDEN_PLOTS, HOUSES, POND, SAPLING_SPOTS, STATIC_NPCS, TAPS, GUIDES, VALLEY_ZONES, ZONES, collides, distToRect, offPath } from './world'
+import { TEACHER, hallAt, tables } from './halls'
 import { isGrown, makeRoomForTrees } from './forest'
 import { useMeta } from './meta'
 import { conversation, act, ball, binSparkleState, companionPos, dress, duckFeeds, emitBurst, fetchStick, lastBellRing, npcPositions, player, remotePlayers, wobbleBinState } from './sceneRegistry'
@@ -127,7 +128,7 @@ export interface Weather {
   storm: boolean
 }
 
-export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle' | 'lab' | 'workshop'
+export type InteractionKind = 'pickup' | 'bin' | 'plant' | 'water' | 'lights' | 'tap' | 'feed' | 'look' | 'turn' | 'ride' | 'dog' | 'kick' | 'pet' | 'return-pet' | 'quest' | 'talk' | 'quiz-bowl' | 'adopt' | 'pet-companion' | 'dismiss-companion' | 'whistle' | 'harvest' | 'fetch-stick' | 'feed-ducks' | 'puzzle' | 'lab' | 'workshop' | 'teacher'
 
 export interface FootballMatch {
   red: number
@@ -519,8 +520,10 @@ export interface GameState {
   setBin: (o?: boolean) => void
   /** the Chemistry Research Centre's bench */
   labOpen: boolean
+  /** the number of the trial table you are working at */
+  table: number
   setLab: (o: boolean) => void
-  /** the workbench in the Maker Workshop */
+  /** the workbench in the Physics Lab */
   workshopOpen: boolean
   setWorkshop: (o: boolean) => void
   /** which page of the backpack is showing */
@@ -701,8 +704,16 @@ export function findInteraction(s: GameState, px: number, pz: number): Interacti
     for (const h of HEAPS) if (s.heaps[h.id]) add(dist(h.x, h.z), 2.0, { kind: 'turn', targetId: h.id, label: 'Turn the compost heap', emoji: '🪱', x: h.x, z: h.z })
     for (const v of s.vehicles) add(dist(v.x, v.z), 2.2, { kind: 'ride', targetId: v.id, label: `Hop on the ${VEHICLES[v.kind].name}`, emoji: VEHICLES[v.kind].emoji, x: v.x, z: v.z })
     add(Math.hypot(ball.x - px, ball.z - pz), 1.7, { kind: 'kick', targetId: 'ball', label: 'Kick the football', emoji: '⚽', x: ball.x, z: ball.z })
-    add(dist(LAB_BENCH[0], LAB_BENCH[1]), 3, { kind: 'lab', targetId: 'lab', label: 'Do an experiment', emoji: '🧪', x: LAB_BENCH[0], z: LAB_BENCH[1] })
-    add(dist(WORK_BENCH[0], WORK_BENCH[1]), 3, { kind: 'workshop', targetId: 'workshop', label: 'Use the workbench', emoji: '🔧', x: WORK_BENCH[0], z: WORK_BENCH[1] })
+    // a trial table in either hall, unless another player is standing at it
+    const hall = hallAt(px, pz)
+    if (hall) {
+      for (const t of tables(hall)) {
+        const [x, z] = t.stand
+        if ([...remotePlayers.values()].some((r) => Math.hypot(r.x - x, r.z - z) < 1.2)) continue
+        add(dist(x, z), 1.7, hall.id === 'chem' ? { kind: 'lab', targetId: `${t.n}`, label: `Table ${t.n}: do an experiment`, emoji: '🧪', x: t.x, z: t.z } : { kind: 'workshop', targetId: `${t.n}`, label: `Table ${t.n}: build a circuit`, emoji: '🔧', x: t.x, z: t.z })
+      }
+      if (hall.id === 'chem') add(dist(...TEACHER.talk), 2.2, { kind: 'teacher', targetId: TEACHER.id, label: `Ask ${TEACHER.name} what to try`, emoji: '💬', x: TEACHER.x, z: TEACHER.z })
+    }
     add(dist(LEARNING_BOARD[0], LEARNING_BOARD[1]), 2.4, { kind: 'look', targetId: 'board', label: 'Learn something new', emoji: '💡', x: LEARNING_BOARD[0], z: LEARNING_BOARD[1] })
     for (const n of STATIC_NPCS) {
       add(dist(n.x, n.z), 2.3, { kind: 'talk', targetId: n.id, label: `Talk to ${n.name}`, emoji: '💬', x: n.x, z: n.z })
@@ -960,6 +971,7 @@ export const useGame = create<GameState>()((set, get) => {
     },
     binOpen: false,
     labOpen: false,
+    table: 1,
     setLab: (o) => set({ labOpen: o }),
     workshopOpen: false,
     setWorkshop: (o) => set({ workshopOpen: o }),
@@ -1682,9 +1694,13 @@ export const useGame = create<GameState>()((set, get) => {
         case 'tap':
           return get().dispatch({ kind: 'tap', id: n.targetId })
         case 'lab':
-          return set({ labOpen: true })
+          return set({ labOpen: true, table: Number(n.targetId) })
         case 'workshop':
-          return set({ workshopOpen: true })
+          return set({ workshopOpen: true, table: Number(n.targetId) })
+        case 'teacher': {
+          const next = EXPERIMENTS.find((e) => !get().wallet.lab.includes(e.id))
+          return get().say(TEACHER.id, next ? `Try “${next.name}” next. ${next.ask}` : 'You have done every experiment. Wonderful work!', false)
+        }
         case 'look':
           set({ quiz: Math.floor(Math.random() * QUIZ.length) })
           return get().dispatch({ kind: 'look' })

@@ -1,3 +1,5 @@
+import { player } from '../../state/sceneRegistry'
+import { hallAt } from '../../state/halls'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -92,7 +94,8 @@ export function Near({ x, z, r = 18, children, getPos }: { x?: number; z?: numbe
   const range = r * preset().labelRange * 0.55 // chips only show when you are close
   useFrame(() => {
     const [px, pz] = getPos ? getPos() : [x ?? 0, z ?? 0]
-    const v = distToPlayer(px, pz) < range
+    // nothing shows through a hall's walls
+    const v = distToPlayer(px, pz) < range && hallAt(px, pz) === hallAt(player.x, player.z)
     if (v !== last.current) {
       last.current = v
       setOn(v)

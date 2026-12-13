@@ -4,8 +4,23 @@ import { useGame, isNight } from '../../state/gameStore'
 import { DAY_LENGTH } from '../../state/gameData'
 import { PRESETS, useSettings, type Quality } from '../../state/settings'
 import { useAuth } from '../../state/auth'
+import { useView, VIEW_LABELS } from '../../state/viewMode'
+import type { ViewMode } from '../../state/sceneRegistry'
+import { isFullscreen, toggleFullscreen } from '../../utils/fullscreen'
+import { HelpGuide } from '../HUD/HelpCard'
+import { Icon, type IconName } from '../UI/Icons'
 
-type Tab = 'game' | 'graphics' | 'sound' | 'access' | 'account'
+type Tab = 'play' | 'world' | 'graphics' | 'sound' | 'access' | 'help' | 'account'
+
+const TABS: { id: Tab; label: string; title: string; icon: IconName }[] = [
+  { id: 'play', label: 'Play', title: 'Camera and screen', icon: 'camera' },
+  { id: 'world', label: 'World', title: 'Your town', icon: 'map' },
+  { id: 'graphics', label: 'Look', title: 'Graphics', icon: 'eye' },
+  { id: 'sound', label: 'Audio', title: 'Sound', icon: 'sound' },
+  { id: 'access', label: 'Access', title: 'Easier to use', icon: 'access' },
+  { id: 'help', label: 'Help', title: 'How to play', icon: 'help' },
+  { id: 'account', label: 'Me', title: 'My account', icon: 'users' },
+]
 
 /** Who am I playing as, log out, change password, delete my data */
 function AccountTab() {
@@ -132,13 +147,106 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Teacher/player settings with tabs: game, graphics, sound, accessibility */
-export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>('game')
+/** a little picture of what each camera sees */
+function ViewPicture({ mode }: { mode: ViewMode }) {
+  return (
+    <svg viewBox="0 0 120 64" className="w-full rounded-lg" aria-hidden>
+      {mode === 'iso' ? (
+        <>
+          <rect width="120" height="64" fill="#86efac" />
+          <path d="M0 46 70 6h24L24 64H0z" fill="#cbd5e1" />
+          {[
+            [24, 14, '#f87171'],
+            [86, 34, '#60a5fa'],
+          ].map(([x, y, c]) => (
+            <g key={c} transform={`translate(${x} ${y})`}>
+              <path d="M0 8 12 2l12 6-12 6z" fill={c as string} />
+              <path d="M0 8v10l12 6V14zM24 8v10l-12 6V14z" fill="#fef3c7" />
+            </g>
+          ))}
+          <circle cx="56" cy="32" r="4" fill="#fbbf24" />
+          <rect x="52" y="36" width="8" height="10" rx="2" fill="#4f46e5" />
+        </>
+      ) : (
+        <>
+          <rect width="120" height="64" fill="#bae6fd" />
+          <rect y="30" width="120" height="34" fill="#86efac" />
+          <path d="M50 30h20l24 34H26z" fill="#cbd5e1" />
+          <rect x="12" y="18" width="22" height="18" fill="#fef3c7" />
+          <path d="m10 18 13-10 13 10z" fill="#f87171" />
+          <rect x="86" y="16" width="22" height="20" fill="#fef3c7" />
+          <path d="m84 16 13-10 13 10z" fill="#60a5fa" />
+          <circle cx="60" cy="36" r="8" fill="#fbbf24" />
+          <path d="M50 64v-14a10 8 0 0 1 20 0v14z" fill="#4f46e5" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function Tile({ icon, label, hint, tone, onClick }: { icon: IconName; label: string; hint: string; tone: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex items-center gap-3 rounded-2xl bg-slate-100 p-3 text-left transition hover:bg-slate-200 active:scale-98">
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${tone}`}>
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="min-w-0 leading-tight">
+        <span className="block text-sm font-extrabold text-slate-900">{label}</span>
+        <span className="block text-[11px] font-medium text-slate-500">{hint}</span>
+      </span>
+    </button>
+  )
+}
+
+/** Camera, screen and pause: the things a player reaches for while playing */
+function PlayTab() {
+  const mode = useView((v) => v.mode)
+  const setView = useView((v) => v.set)
   const paused = useGame((s) => s.paused)
+  const togglePause = useGame((s) => s.togglePause)
+  const [full, setFull] = useState(isFullscreen)
+  useEffect(() => {
+    const change = () => setFull(isFullscreen())
+    document.addEventListener('fullscreenchange', change)
+    document.addEventListener('webkitfullscreenchange', change)
+    return () => {
+      document.removeEventListener('fullscreenchange', change)
+      document.removeEventListener('webkitfullscreenchange', change)
+    }
+  }, [])
+  const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: unknown }
+  const canFill = !!(root.requestFullscreen || root.webkitRequestFullscreen)
+  return (
+    <>
+      <Section title="Camera view (V)">
+        <div className="grid grid-cols-2 gap-2.5">
+          {(Object.keys(VIEW_LABELS) as ViewMode[]).map((m) => (
+            <button key={m} data-view={m} aria-pressed={mode === m} onClick={() => setView(m)} className={`rounded-2xl border-3 p-1.5 transition active:scale-98 ${mode === m ? 'border-indigo-500 bg-indigo-50' : 'border-transparent bg-slate-100 hover:bg-slate-200'}`}>
+              <ViewPicture mode={m} />
+              <span className={`mt-1 block text-xs font-extrabold ${mode === m ? 'text-indigo-700' : 'text-slate-600'}`}>{VIEW_LABELS[m].name}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Screen and game">
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {canFill ? (
+            <Tile icon={full ? 'minimize' : 'fullscreen'} tone="bg-sky-500" label={full ? 'Exit full screen' : 'Full screen'} hint="Or press F" onClick={() => void toggleFullscreen()} />
+          ) : (
+            <p className="rounded-2xl bg-slate-100 p-3 text-[11px] font-medium text-slate-500">This browser cannot go full screen. Adding the game to your home screen gives it more room.</p>
+          )}
+          <Tile icon={paused ? 'play' : 'pause'} tone={paused ? 'bg-emerald-500' : 'bg-slate-500'} label={paused ? 'Resume game' : 'Pause game'} hint={paused ? 'The town is waiting' : 'Stop the clock for a moment'} onClick={togglePause} />
+        </div>
+      </Section>
+    </>
+  )
+}
+
+/** The settings window: a rail of sections on the left, the chosen one beside it */
+export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>('play')
   const settings = useGame((s) => s.settings)
   const isHost = useGame((s) => s.isHost)
-  const togglePause = useGame((s) => s.togglePause)
   const update = useGame((s) => s.updateSettings)
   const reset = useGame((s) => s.reset)
   const night = useGame((s) => isNight(s.clock))
@@ -150,6 +258,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
     const id = setInterval(() => setFps((window as unknown as { __ecoFps?: number }).__ecoFps ?? 0), 500)
     return () => clearInterval(id)
   }, [open, tab])
+  useEffect(() => {
+    if (!open) return
+    const down = (e: KeyboardEvent) => e.code === 'Escape' && onClose()
+    window.addEventListener('keydown', down)
+    return () => window.removeEventListener('keydown', down)
+  }, [open, onClose])
 
   const qualityBtn = (q: 'auto' | Quality, label: string) => (
     <button
@@ -168,70 +282,49 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-xs pointer-events-auto"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-        >
+        <motion.div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-2 sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            initial={{ opacity: 0, scale: 0.94, y: 24 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', stiffness: 280, damping: 25 }}
+            exit={{ opacity: 0, scale: 0.95, y: 16 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 26 }}
             onClick={(e) => e.stopPropagation()}
-            className="hud-card flex max-h-[82vh] w-[min(92vw,23rem)] sm:w-84 flex-col overflow-hidden rounded-2xl sm:rounded-3xl shadow-2xl border border-white/20"
+            role="dialog"
+            aria-label="Settings"
+            data-settings
+            className="hud-card flex h-full max-h-[36rem] w-full max-w-[46rem] flex-col overflow-hidden rounded-3xl shadow-2xl sm:h-[min(88vh,36rem)] sm:flex-row"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 shrink-0">
-              <span className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <nav className="flex shrink-0 gap-1 overflow-auto bg-gradient-to-b from-slate-900 to-indigo-950 p-1.5 sm:w-40 sm:flex-col sm:p-3">
+              <div className="mb-2 hidden items-center gap-2 px-2 text-base font-extrabold text-white sm:flex">
+                <Icon name="settings" size={18} />
                 Settings
-              </span>
-              <button
-                onClick={onClose}
-                className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:scale-95 transition text-base font-bold"
-                aria-label="Close settings"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Tab selector */}
-            <div className="mx-3.5 mt-2.5 grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1 text-[11px] sm:text-xs font-bold shrink-0">
-              {(
-                [
-                  ['game', 'Game'],
-                  ['graphics', 'Look'],
-                  ['sound', 'Audio'],
-                  ['access', 'Access'],
-                  ['account', 'Me'],
-                ] as [Tab, string][]
-              ).map(([t, l]) => (
+              </div>
+              {TABS.map((t) => (
                 <button
-                  key={t}
-                  onClick={() => setTab(t)}
-                  className={`rounded-lg py-1.5 transition text-center ${
-                    tab === t ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                  }`}
+                  key={t.id}
+                  data-tab={t.id}
+                  onClick={() => setTab(t.id)}
+                  className={`flex flex-1 shrink-0 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-bold transition sm:flex-none sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-sm ${tab === t.id ? 'bg-white text-indigo-700 shadow' : 'text-indigo-200 hover:bg-white/10 hover:text-white'}`}
                 >
-                  {l}
+                  <Icon name={t.icon} size={17} />
+                  {t.label}
                 </button>
               ))}
-            </div>
+            </nav>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3">
+                <span className="text-base font-extrabold text-slate-900 sm:text-lg">{TABS.find((t) => t.id === tab)!.title}</span>
+                <button onClick={onClose} aria-label="Close settings" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95">
+                  <Icon name="x" size={16} />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+              {tab === 'play' && <PlayTab />}
 
-            {/* Content: scrollable */}
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 overscroll-contain">
-              {tab === 'game' && (
+              {tab === 'help' && <HelpGuide />}
+
+              {tab === 'world' && (
                 <>
-                  <button
-                    onClick={togglePause}
-                    className={`toy-btn mb-3 w-full bg-gradient-to-b py-2 text-xs sm:text-sm ${
-                      paused ? 'from-green-400 to-green-600' : 'from-slate-400 to-slate-500'
-                    }`}
-                  >
-                    {paused ? 'Resume game' : 'Pause game'}
-                  </button>
                   {!isHost && (
                     <p className="mb-2 rounded-lg bg-cyan-50 p-2 text-[10px] sm:text-[11px] font-semibold text-cyan-800">
                       You joined another tab’s town. World settings come from the host tab.
@@ -392,6 +485,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
                   </Section>
                 </>
               )}
+              </div>
             </div>
           </motion.div>
         </motion.div>

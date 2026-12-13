@@ -2,8 +2,6 @@ import { useMemo, useRef } from 'react'
 import { InstancedTrees } from './InstancedTrees'
 import { InstancedFlowers } from './InstancedFlowers'
 import { LearningCentre } from './LearningCentre'
-import { ChemLab } from './ChemLab'
-import { MakerWorkshop } from './MakerWorkshop'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Group, Mesh } from 'three'
@@ -721,13 +719,7 @@ export function Beach() {
 
 /** Learning Corner: an outdoor classroom deck with a big chalkboard, study desks and a bookshelf */
 export function LearningCorner() {
-  return (
-    <>
-      <LearningCentre />
-      <ChemLab />
-      <MakerWorkshop />
-    </>
-  )
+  return <LearningCentre />
 }
 
 /** Signpost in the plaza pointing to each area */

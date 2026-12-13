@@ -45,10 +45,8 @@ export function useKeyboard() {
         else if (s.labOpen) s.setLab(false)
         else if (s.workshopOpen) s.setWorkshop(false)
         else if (s.quiz !== null) s.closeQuiz()
-        else if (useUI.getState().tasksOpen || useUI.getState().helpOpen) {
-          useUI.getState().setTasks(false)
-          useUI.getState().setHelp(false)
-        } else if (s.chatWith) s.closeChat()
+        else if (useUI.getState().tasksOpen) useUI.getState().setTasks(false)
+        else if (s.chatWith) s.closeChat()
         else if (s.bigMap) s.toggleBigMap(false)
         else if (s.badgesOpen) s.toggleBadges(false)
         else if (useStory.getState().bookOpen) useStory.getState().setBook(false)

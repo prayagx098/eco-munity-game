@@ -8,6 +8,8 @@ import * as THREE from 'three'
 import { useGame } from '../../state/gameStore'
 import { useSettings } from '../../state/settings'
 import { Minifig, type MinifigAnim } from '../3DCanvas/NPCs'
+import { Ceiling, FrontWall, Inside, Shell } from '../3DCanvas/Halls'
+import { BENCH_SCALE, CHEM_HALL, PHYSICS_HALL, SEAT, tables } from '../../state/halls'
 
 export type ViewId = 'front' | 'shoulder' | 'first' | 'close' | 'top'
 const NAMES: Record<ViewId, string> = { front: 'Front', shoulder: 'Over shoulder', first: 'First person', close: 'Close-up', top: 'Top down' }
@@ -34,9 +36,13 @@ export interface Anchors {
 }
 export const useAnchors = () => useRef<Anchors>({ points: new Map(), els: new Map() })
 
-function Cameras({ view, focus, look, aside }: { view: ViewId; focus: V3; look: RefObject<{ yaw: number; pitch: number; zoom: number }>; aside: boolean }) {
+function Cameras({ view, focus, look, aside, inset }: { view: ViewId; focus: V3; look: RefObject<{ yaw: number; pitch: number; zoom: number }>; aside: boolean; inset: { left: number; right: number } }) {
   const at = useRef(new THREE.Vector3())
   const first = useRef(true)
+  /** seconds since sitting down: the first moments are a glide up to the table */
+  const age = useRef(0)
+  const calm = useSettings((s) => s.access.reducedMotion)
+  const shift = useRef(0)
   useFrame(({ camera, size }, dt) => {
     const views: Record<ViewId, [V3, V3, number]> = {
       front: [[0, 1.95, 2.55], [0, 0.95, 0], 42],
@@ -51,7 +57,8 @@ function Cameras({ view, focus, look, aside }: { view: ViewId; focus: V3; look: 
     const off = new THREE.Vector3(...p).sub(target)
     const s = look.current
     // narrow screens step back so the whole bench stays in view
-    const fit = view === 'close' || view === 'first' ? 1 : Math.max(1, 1.65 / (size.width / size.height))
+    const clear = Math.max(320, size.width - inset.left - inset.right)
+    const fit = view === 'close' || view === 'first' ? 1 : Math.max(1, 1.65 / (clear / size.height))
     const sph = new THREE.Spherical().setFromVector3(off)
     let wantPos: THREE.Vector3
     if (view === 'first') {
@@ -65,14 +72,26 @@ function Cameras({ view, focus, look, aside }: { view: ViewId; focus: V3; look: 
       sph.radius *= s.zoom * fit
       wantPos = target.clone().add(off.setFromSpherical(sph))
     }
-    const k = first.current ? 1 : 1 - Math.exp(-dt * 7)
+    age.current += dt
+    if (first.current) {
+      // begin from the seat the town camera flew to, then move to the chosen view
+      at.current.set(...SEAT.look)
+      camera.position.set(...SEAT.eye).sub(at.current).multiplyScalar(Math.max(1, 1.65 / (clear / size.height))).add(at.current)
+      ;(camera as THREE.PerspectiveCamera).fov = SEAT.fov
+    }
+    const k = calm ? 1 : 1 - Math.exp(-dt * (age.current < 1.4 ? 3 : 7))
     first.current = false
     camera.position.lerp(wantPos, k)
     at.current.lerp(target, k)
     camera.lookAt(at.current)
     const cam = camera as THREE.PerspectiveCamera
-    if (Math.abs(cam.fov - fov) > 0.1) {
+    // slide the picture across so what matters is not behind a floating card
+    shift.current += ((inset.right - inset.left) / 2 - shift.current) * k
+    const off2 = Math.round(shift.current)
+    const moved = (cam.view?.offsetX ?? 0) !== off2 || (cam.view?.fullWidth ?? size.width) !== size.width
+    if (Math.abs(cam.fov - fov) > 0.1 || moved) {
       cam.fov += (fov - cam.fov) * k
+      cam.setViewOffset(size.width, size.height, off2, 0, size.width, size.height)
       cam.updateProjectionMatrix()
     }
   })
@@ -149,109 +168,38 @@ function Character({ coat, action, stand }: { coat: boolean; action: Gesture | n
   )
 }
 
-const BOTTLES = ['#f43f5e', '#f59e0b', '#22c55e', '#06b6d4', '#8b5cf6', '#e2e8f0']
+const SCALE = BENCH_SCALE
 
+/** the room you were just standing in, seen from your own table: same walls, same neighbours, same teacher */
 function Room({ lab }: { lab: boolean }) {
-  const wall = lab ? '#dbeafe' : '#e7d3b1'
-  const walls: [V3, V3, number][] = [
-    [[0, 1.8, -2.8], [0, 0, 0], 8],
-    [[0, 1.8, 4.6], [0, Math.PI, 0], 8],
-    [[-4, 1.8, 0.9], [0, Math.PI / 2, 0], 7.4],
-    [[4, 1.8, 0.9], [0, -Math.PI / 2, 0], 7.4],
-  ]
+  const n = useGame((s) => s.table)
+  const hall = lab ? CHEM_HALL : PHYSICS_HALL
+  const table = tables(hall)[n - 1] ?? tables(hall)[0]
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0.9]} receiveShadow>
-        <planeGeometry args={[8, 7.4]} />
-        <meshStandardMaterial color={lab ? '#94a3b8' : '#a8763f'} />
-      </mesh>
-      {Array.from({ length: 7 }, (_, i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-3 + i, 0, 0.9]}>
-          <planeGeometry args={[0.015, 7.4]} />
-          <meshBasicMaterial color={lab ? '#64748b' : '#7c5228'} />
-        </mesh>
-      ))}
-      {walls.map(([p, r, w], i) => (
-        <mesh key={i} position={p} rotation={r}>
-          <planeGeometry args={[w, 3.6]} />
-          <meshStandardMaterial color={wall} />
-        </mesh>
-      ))}
-      {/* a window with the sky outside */}
-      <group position={[-2.3, 1.9, -2.77]}>
-        <mesh>
-          <planeGeometry args={[1.5, 1.1]} />
-          <meshBasicMaterial color="#7dd3fc" />
-        </mesh>
-        <mesh position={[0, -0.36, 0.005]}>
-          <planeGeometry args={[1.5, 0.38]} />
-          <meshBasicMaterial color="#4ade80" />
-        </mesh>
-        {[
-          [0, 0.57, 1.6, 0.08],
-          [0, -0.57, 1.6, 0.08],
-          [-0.77, 0, 0.08, 1.2],
-          [0.77, 0, 0.08, 1.2],
-          [0, 0, 0.05, 1.1],
-        ].map(([x, y, w, h], i) => (
-          <mesh key={i} position={[x, y, 0.02]}>
-            <boxGeometry args={[w, h, 0.04]} />
-            <meshStandardMaterial color="#f8fafc" />
-          </mesh>
-        ))}
+      {/* turned about, so that looking over your shoulder you look up the room */}
+      <group position={[SCALE * table.x, 0, SCALE * table.z + 0.34]} rotation={[0, Math.PI, 0]} scale={SCALE}>
+        <Shell hall={hall} />
+        <Inside hall={hall} skip={table.n} quiet />
+        <FrontWall hall={hall} />
+        <Ceiling hall={hall} />
       </group>
-      {/* shelves: bottles in the lab, parts drawers in the workshop */}
-      {[1.55, 2.2].map((y, row) => (
-        <group key={y} position={[1.7, y, -2.65]}>
-          <mesh>
-            <boxGeometry args={[2.6, 0.06, 0.28]} />
-            <meshStandardMaterial color="#8a5a2b" />
-          </mesh>
-          {Array.from({ length: 8 }, (_, i) =>
-            lab ? (
-              <group key={i} position={[-1.1 + i * 0.31, 0.2, 0]}>
-                <mesh>
-                  <cylinderGeometry args={[0.09, 0.09, 0.3, 12]} />
-                  <meshStandardMaterial color={BOTTLES[(i + row * 3) % BOTTLES.length]} roughness={0.2} />
-                </mesh>
-                <mesh position={[0, 0.19, 0]}>
-                  <cylinderGeometry args={[0.035, 0.035, 0.09, 8]} />
-                  <meshStandardMaterial color="#334155" />
-                </mesh>
-              </group>
-            ) : (
-              <group key={i} position={[-1.1 + i * 0.31, 0.16, 0]}>
-                <mesh>
-                  <boxGeometry args={[0.26, 0.24, 0.24]} />
-                  <meshStandardMaterial color={BOTTLES[(i + row * 2) % BOTTLES.length]} />
-                </mesh>
-                <mesh position={[0, 0, 0.13]}>
-                  <boxGeometry args={[0.12, 0.05, 0.02]} />
-                  <meshStandardMaterial color="#f8fafc" />
-                </mesh>
-              </group>
-            ),
-          )}
-        </group>
-      ))}
-      {/* the bench */}
+      {/* your table */}
       <group position={[0, 0, 0.34]}>
         <mesh position={[0, BENCH_Y - 0.05, 0]} receiveShadow>
           <boxGeometry args={[3.7, 0.1, 1.3]} />
-          <meshStandardMaterial color={lab ? '#1e293b' : '#c08a4f'} roughness={lab ? 0.35 : 0.8} />
+          <meshStandardMaterial color={lab ? '#1e293b' : '#b45309'} roughness={lab ? 0.35 : 0.7} />
         </mesh>
-        {[-1.7, 1.7].flatMap((x) =>
-          [-0.5, 0.5].map((z) => (
-            <mesh key={`${x}${z}`} position={[x, (BENCH_Y - 0.1) / 2, z]} castShadow>
-              <boxGeometry args={[0.14, BENCH_Y - 0.1, 0.14]} />
-              <meshStandardMaterial color={lab ? '#e2e8f0' : '#7c4a21'} />
-            </mesh>
-          )),
-        )}
-        <mesh position={[0, 0.24, -0.5]}>
-          <boxGeometry args={[3.4, 0.05, 0.14]} />
-          <meshStandardMaterial color={lab ? '#cbd5e1' : '#7c4a21'} />
+        <mesh position={[0, (BENCH_Y - 0.1) / 2, -0.05]} castShadow>
+          <boxGeometry args={[3.4, BENCH_Y - 0.1, 0.9]} />
+          <meshStandardMaterial color="#f8fafc" />
         </mesh>
+        {[-1.1, 0, 1.1].map((x) => (
+          <mesh key={x} position={[x, 0.45, 0.41]}>
+            <boxGeometry args={[0.35, 0.05, 0.02]} />
+            <meshStandardMaterial color={lab ? '#0e7490' : '#c2410c'} />
+          </mesh>
+        ))}
       </group>
     </group>
   )
@@ -272,6 +220,7 @@ export function Studio({
   children,
   className = '',
   onDropItem,
+  inset = { left: 0, right: 0 },
 }: {
   views: ViewId[]
   view: ViewId
@@ -291,6 +240,8 @@ export function Studio({
   children?: ReactNode
   className?: string
   onDropItem?: (data: string) => void
+  /** how much of each side is covered by floating cards */
+  inset?: { left: number; right: number }
 }) {
   const look = useRef({ yaw: 0, pitch: 0, zoom: 1 })
   const drag = useRef<{ x: number; y: number } | null>(null)
@@ -339,11 +290,11 @@ export function Studio({
         onPointerLeave={() => (drag.current = null)}
         onWheel={(e) => (look.current.zoom = THREE.MathUtils.clamp(look.current.zoom * Math.exp(e.deltaY * 0.001), 0.6, 1.4))}
       >
-        <Canvas dpr={low ? 1 : [1, 1.75]} shadows={!low} camera={{ fov: 42, position: [0, 2, 2.6], near: 0.05 }} onCreated={() => setReady(true)}>
-          <color attach="background" args={[lab ? '#0f172a' : '#44332a']} />
+        <Canvas resize={{ offsetSize: true }} dpr={low ? 1 : [1, 1.75]} shadows={!low} camera={{ fov: 42, position: [0, 2, 2.6], near: 0.05 }} onCreated={() => setReady(true)}>
+          <color attach="background" args={[lab ? '#a9c4d4' : '#d3bc98']} />
           <hemisphereLight args={['#ffffff', '#64748b', 1.5]} />
           <directionalLight position={[2, 4, 3]} intensity={1.5} castShadow={!low} shadow-mapSize={[1024, 1024]} />
-          <Cameras view={view} focus={focus} look={look} aside={!!stand} />
+          <Cameras view={view} focus={focus} look={look} aside={!!stand} inset={inset} />
           <Bridge api={api} anchors={anchors} />
           <Room lab={lab} />
           <group visible={view !== 'first' && view !== 'top' && view !== 'close'}>
@@ -353,7 +304,7 @@ export function Studio({
         </Canvas>
       </div>
       {overlay}
-      <div className="absolute top-2 left-2 flex flex-wrap gap-1" role="group" aria-label="Camera view">
+      <div className="absolute top-2 flex flex-wrap gap-1" style={{ left: inset.left + 8 }} role="group" aria-label="Camera view">
         {views.map((v) => (
           <button key={v} data-view={v} onClick={() => pick(v)} className={`rounded-full px-2.5 py-1 text-[11px] font-bold shadow ${v === view ? 'bg-amber-300 text-slate-900' : 'bg-slate-900/75 text-white hover:bg-slate-900'}`}>
             {NAMES[v]}

@@ -119,18 +119,32 @@ interface PartProps {
   color?: string
   level?: number
   over?: boolean
+  /** burnt out: sooty and dark until it is replaced */
+  dead?: boolean
 }
 
-export function PartModel({ level = 1, over, ...props }: PartProps) {
+export function PartModel({ level = 1, over, dead, ...props }: PartProps) {
   return (
     <Power.Provider value={level}>
-      <Shape {...props} />
-      {over && <Smoke />}
+      <Shape {...props} on={props.on && !dead} />
+      {over && !dead && <Smoke />}
+      {dead && (
+        <group>
+          <mesh position={[0, 0.13, 0]} scale={[1, 0.85, 1]}>
+            <icosahedronGeometry args={[0.11, 1]} />
+            <meshStandardMaterial color="#1c1917" roughness={1} transparent opacity={0.82} flatShading />
+          </mesh>
+          <mesh position={[0, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.2, 20]} />
+            <meshBasicMaterial color="#1c1917" transparent opacity={0.45} />
+          </mesh>
+        </group>
+      )}
     </Power.Provider>
   )
 }
 
-function Shape({ good, on = false, closed = false, blink = false, color }: Omit<PartProps, 'level' | 'over'>) {
+function Shape({ good, on = false, closed = false, blink = false, color }: Omit<PartProps, 'level' | 'over' | 'dead'>) {
   switch (good) {
     case 'battery':
       return (

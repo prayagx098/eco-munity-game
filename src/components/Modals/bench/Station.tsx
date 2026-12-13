@@ -9,7 +9,7 @@ import { GOOD_BY_ID, pickMaterials, usedSlots } from '../../../state/goods'
 import { capacityOf } from '../../../state/shop'
 import { PROJECTS, judgeWiring, linkKey, evalRules, runTests, type Act, type Cond, type Program, type ProjectDef, type Scenario } from '../../../state/projects'
 import { solve } from '../../../state/circuit'
-import { BENCH_GOODS, LOADS, SENSORS, SHAPES, SWITCHES, advice, encodeCustom, partName, projectDef, running, terminalsOf, wiringProgram, type FreePart } from '../../../state/freeBuild'
+import { BENCH_GOODS, LOADS, POWER, SENSORS, SHAPES, SWITCHES, advice, encodeCustom, partName, projectDef, running, terminalsOf, wiringProgram, type FreePart } from '../../../state/freeBuild'
 import { PROJECT_COINS } from '../../../state/earn'
 import type { Look } from '../../../state/looks'
 import { PartArt } from '../../art/PartArt'
@@ -18,7 +18,9 @@ import { Bench3D, type BenchPart, type Spot, type TrayItem } from '../../studio/
 import { Preview3D } from '../../studio/Preview3D'
 import { DOES } from '../../studio/YardModel'
 import { gesture, type Gesture } from '../../studio/Studio'
+import { burnText, useBurnout } from './burnout'
 import { CodeStudio } from './CodeStudio'
+import { Stage } from './Stage'
 import { WiringBoard } from './WiringBoard'
 
 const WIRE = { '+': '#f87171', '−': '#60a5fa', signal: '#fbbf24', bad: '#f43f5e' }
@@ -72,7 +74,7 @@ function Senses({ conds, world, setWorld }: { conds: Cond[]; world: Scenario; se
   if (all.includes('timer' as never)) list.push({ sense: 'timer', yes: 'timer', no: 'quietTimer' })
   if (!list.length) return null
   return (
-    <div className="absolute bottom-2 left-2 flex max-w-[60%] flex-wrap gap-1">
+    <div className="pointer-events-auto absolute bottom-2 left-2 flex max-w-[60%] flex-wrap gap-1">
       {list.map((s) => (
         <button key={s.sense} data-world={s.sense} aria-pressed={!!world[s.sense]} onClick={() => (sfx('switch'), setWorld({ ...world, [s.sense]: !world[s.sense] }))} className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold shadow ${world[s.sense] ? 'bg-amber-300 text-slate-900' : 'bg-slate-900/85 text-white'}`}>
           {LABEL[world[s.sense] ? s.yes : s.no]}
@@ -123,15 +125,17 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
   const [hints, setHints] = useState(0)
   const [ghost, setGhost] = useState<[string, string] | null>(null)
   const [done, setDone] = useState(false)
+  /** the switches and buttons the student has put on */
+  const [flipped, setFlipped] = useState<Record<string, boolean>>({})
+  const { dead, replace, useWatch } = useBurnout()
   const home = useMemo(() => tidy(def), [def])
 
   const judged = judgeWiring(def, links)
   const mats = pickMaterials(def.needs, inv)
   const codeOk = !hasCode || runTests(def, prog).every((r) => r.ok)
-  const ready = !!mats && judged.ok && codeOk
+  const ready = !!mats && judged.ok && codeOk && !dead.size
   const placed = def.parts.filter((p) => spots[p.id]).length
   const made = judged.total - judged.missing.length
-  const move = useGestures(links.length, judged.ok)
 
   // once the circuit is complete, open the program next to it
   const opened = useRef(false)
@@ -144,17 +148,18 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
 
   // what is working on the bench right now
   const acts: Act[] = !judged.ok ? [] : hasCode ? evalRules(prog, world) : def.solution.rules[0].then ? [def.solution.rules[0].then as Act] : []
-  const live = new Set<string>()
-  if (judged.ok)
-    for (const p of def.parts) {
-      if (def.sources.includes(p.id)) continue
-      if (!hasCode || p.id === 'mcu' || p.r?.includes('OUT') || DOES[p.good]?.some((a) => acts.includes(a))) live.add(p.id)
-    }
   const senseOf = (good: string) => ({ ...SWITCHES, ...SENSORS })[good]?.sense
-  const closed = Object.fromEntries(def.parts.filter((p) => p.good in SWITCHES).map((p) => [p.id, hasCode ? !!world[senseOf(p.good)!] : judged.ok]))
+  const closed = Object.fromEntries(def.parts.filter((p) => p.good in SWITCHES).map((p) => [p.id, hasCode ? !!world[senseOf(p.good)!] : !!flipped[p.id]]))
 
-  // current only shows once the circuit is right; parts the program is resting take none of it
-  const sim = judged.ok ? solve(def.parts.filter((p) => !(p.good in LOADS) || live.has(p.id)), links, closed, hasCode) : undefined
+  // the parts that are on the bench and not burnt out. Under a working program, the ones it is resting take nothing
+  const running = hasCode && judged.ok
+  const resting = (p: (typeof def.parts)[number]) => running && p.good in LOADS && p.id !== 'mcu' && !p.r?.includes('OUT') && !DOES[p.good]?.some((a) => acts.includes(a))
+  // current goes wherever the wires really take it, whether or not the circuit is finished
+  const sim = solve(def.parts.filter((p) => spots[p.id] && !dead.has(p.id) && !resting(p)), links, closed, running)
+  const live = new Set(def.parts.filter((p) => !def.sources.includes(p.id) && (sim.readings[p.id]?.level ?? 0) > 0.02).map((p) => p.id))
+  if (running) for (const p of def.parts) if (p.id === 'mcu' || p.r?.includes('OUT')) live.add(p.id)
+  useWatch(def.parts, sim)
+  const move = useGestures(links.length, judged.ok && (hasCode || live.size > 0))
   const parts: BenchPart[] = def.parts.map((p) => ({ id: p.id, good: p.good, name: p.name, l: p.l ?? [], r: p.r ?? [] }))
   const tray: TrayItem[] = def.parts.filter((p) => !spots[p.id]).map((p) => ({ key: p.id, good: p.good, name: p.name }))
   const place = (id: string, at: Spot | null) => (sfx('plant'), setSpots((s) => ({ ...s, [id]: at ?? home[id] })))
@@ -167,11 +172,19 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
 
   if (done) return <Done def={def} prog={hasCode ? prog : def.solution} onShelf={goShelf} onNext={onNext} />
 
-  const status: { tone: 'bad' | 'good' | 'info'; text: string } = judged.short
-    ? { tone: 'bad', text: 'Short circuit! The + and − of the supply are joined. Remove that wire.' }
+  const burnt = burnText(def.parts, dead)
+  const smoking = def.parts.some((p) => sim.readings[p.id]?.over && !def.sources.includes(p.id))
+  const status: { tone: 'bad' | 'good' | 'info'; text: string } = burnt
+    ? { tone: 'bad', text: burnt }
+    : judged.short
+    ? { tone: 'bad', text: 'Short circuit! The + and − of the supply are joined and it is heating up. Remove that wire.' }
+    : smoking
+    ? { tone: 'bad', text: 'Careful! The LED is getting far too much current. Take that wire off before it burns out.' }
     : judged.bad.size
       ? { tone: 'bad', text: `${judged.bad.size} wire${judged.bad.size > 1 ? 's join' : ' joins'} the wrong things (red). Tap a wire to remove it.` }
-      : judged.ok
+      : judged.ok && !hasCode && !live.size
+        ? { tone: 'info', text: 'All wired up. Now press the switch or button on the bench.' }
+        : judged.ok
         ? { tone: 'good', text: hasCode ? (codeOk ? 'Wired and programmed. Try the world buttons, then build it!' : 'Current is flowing! Now tell the controller what to do.') : 'Current is flowing! Ready to build.' }
         : !placed
           ? { tone: 'info', text: 'Drag the parts from the tray on to the bench (or tap them).' }
@@ -186,9 +199,10 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
   const short = def.needs.filter((n) => n.ids.reduce((a, i) => a + (inv[i] ?? 0), 0) < (n.qty ?? 1))
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      {/* the mission */}
-      <aside className="shrink-0 space-y-2.5 border-slate-200 bg-white p-3 lg:w-64 lg:overflow-y-auto lg:border-r">
+    <Stage
+      cardName="Your job"
+      card={
+        <>
         <div className="flex gap-2 lg:block">
           <div className="relative w-28 shrink-0 lg:w-full">
             <ProjectArt project={def} className="h-20 w-full rounded-xl lg:h-32" />
@@ -226,12 +240,53 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
           <b className="text-slate-700">How it works: </b>
           {def.concept}
         </p>
-      </aside>
-
-      {/* the bench */}
-      <div className="relative flex min-h-[28rem] min-w-0 flex-1 flex-col lg:min-h-0">
-        {panel === 'diagram' ? (
-          <div className="flex-1 overflow-y-auto p-3">
+        </>
+      }
+      drawer={
+        panel === 'code' || panel === 'parts' ? (
+          <>
+          <div className="mb-2 flex items-center justify-between">
+            <div className="text-sm font-extrabold text-slate-900">{panel === 'code' ? 'Program the controller' : 'Your parts'}</div>
+            <button onClick={() => setPanel('none')} className="rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-600">
+              Close
+            </button>
+          </div>
+          {panel === 'code' ? (
+            <CodeStudio def={def} prog={prog} setProg={setProg} world={world} setWorld={setWorld} />
+          ) : (
+            <>
+              <ul className="grid grid-cols-3 gap-2">
+                {def.needs.map((n) => {
+                  const want = n.qty ?? 1
+                  const have = n.ids.reduce((a, i) => a + (inv[i] ?? 0), 0)
+                  const id = n.ids.find((i) => inv[i]) ?? n.ids[0]
+                  return (
+                    <li key={n.label} className={`flex flex-col items-center rounded-xl border-2 bg-white p-2 text-center ${have >= want ? 'border-emerald-300' : 'border-transparent'}`}>
+                      <PartArt good={id} size={48} />
+                      <span className="text-[11px] leading-tight font-bold text-slate-800">
+                        {n.label}
+                        {want > 1 ? ` × ${want}` : ''}
+                      </span>
+                      <span className={`text-[10px] font-semibold ${have >= want ? 'text-emerald-600' : 'text-slate-400'}`}>{have >= want ? 'In your bag' : `${GOOD_BY_ID[id]?.price} coins · have ${have}`}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+              {short.length > 0 && (
+                <p className="mt-2 rounded-xl bg-slate-900 p-3 text-xs text-slate-200">
+                  Buy the missing parts at <b className="text-white">counter 2</b>, at the far wall of the Physics Lab. You can practise the wiring{hasCode ? ' and code' : ''} now and buy later.
+                  {usedSlots(inv) >= capacityOf(owned) - 2 && <span className="mt-1 block font-semibold text-rose-300">Your bag is nearly full. Counter 1 sells bigger backpacks.</span>}
+                </p>
+              )}
+            </>
+          )}
+          </>
+        ) : undefined
+      }
+    >
+      {(inset) =>
+        panel === 'diagram' ? (
+          <div className="flex-1 overflow-y-auto bg-slate-100 p-3" style={{ paddingLeft: inset.left + 12 }}>
             <button onClick={() => setPanel('none')} className={`${tool} mb-2`}>
               ← Back to the 3D bench
             </button>
@@ -240,6 +295,7 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
         ) : (
           <Bench3D
             className="flex-1"
+            inset={inset}
             parts={parts}
             spots={spots}
             setSpot={(id, at) => setSpots((s) => ({ ...s, [id]: at }))}
@@ -253,14 +309,18 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
             onTap={(id) => {
               const good = def.parts.find((p) => p.id === id)!.good
               const s = senseOf(good)
-              if (s) (sfx('switch'), setWorld({ ...world, [s]: !world[s] }))
+              if (!hasCode && good in SWITCHES) (sfx('switch'), setFlipped({ ...flipped, [id]: !flipped[id] }))
+              else if (s) (sfx('switch'), setWorld({ ...world, [s]: !world[s] }))
             }}
             tray={tray}
             onPlace={place}
-            onRemovePart={(id) => setSpots(({ [id]: _, ...rest }) => rest)}
+            onRemovePart={(id) => (replace(id), setSpots(({ [id]: _, ...rest }) => rest))}
+            dead={dead}
+            onReplace={replace}
             hint={ghost && !links.includes(linkKey(...ghost)) ? ghost : null}
             action={move}
             sim={sim}
+            outlines={def.parts.filter((p) => !spots[p.id]).map((p) => ({ key: p.id, name: p.name, at: home[p.id] }))}
             bar={
               <>
                 <button className={tool} disabled={!links.length} onClick={() => setLinks(links.slice(0, -1))}>
@@ -292,50 +352,9 @@ export function ProjectStation({ def, onBack, goShelf, onNext }: { def: ProjectD
               </>
             }
           />
-        )}
-      </div>
-
-      {/* the side panel: the program, or what is in the backpack */}
-      {(panel === 'code' || panel === 'parts') && (
-        <aside className="shrink-0 border-slate-200 bg-slate-100 p-3 lg:w-[26rem] lg:overflow-y-auto lg:border-l">
-          <div className="mb-2 flex items-center justify-between">
-            <div className="text-sm font-extrabold text-slate-900">{panel === 'code' ? 'Program the controller' : 'Your parts'}</div>
-            <button onClick={() => setPanel('none')} className="rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-600">
-              Close
-            </button>
-          </div>
-          {panel === 'code' ? (
-            <CodeStudio def={def} prog={prog} setProg={setProg} world={world} setWorld={setWorld} />
-          ) : (
-            <>
-              <ul className="grid grid-cols-3 gap-2">
-                {def.needs.map((n) => {
-                  const want = n.qty ?? 1
-                  const have = n.ids.reduce((a, i) => a + (inv[i] ?? 0), 0)
-                  const id = n.ids.find((i) => inv[i]) ?? n.ids[0]
-                  return (
-                    <li key={n.label} className={`flex flex-col items-center rounded-xl border-2 bg-white p-2 text-center ${have >= want ? 'border-emerald-300' : 'border-transparent'}`}>
-                      <PartArt good={id} size={48} />
-                      <span className="text-[11px] leading-tight font-bold text-slate-800">
-                        {n.label}
-                        {want > 1 ? ` × ${want}` : ''}
-                      </span>
-                      <span className={`text-[10px] font-semibold ${have >= want ? 'text-emerald-600' : 'text-slate-400'}`}>{have >= want ? 'In your bag' : `${GOOD_BY_ID[id]?.price} coins · have ${have}`}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-              {short.length > 0 && (
-                <p className="mt-2 rounded-xl bg-slate-900 p-3 text-xs text-slate-200">
-                  Buy the missing parts at <b className="text-white">counter 2</b>, over on the other side of the workshop. You can practise the wiring{hasCode ? ' and code' : ''} now and buy later.
-                  {usedSlots(inv) >= capacityOf(owned) - 2 && <span className="mt-1 block font-semibold text-rose-300">Your bag is nearly full. Counter 1 sells bigger backpacks.</span>}
-                </p>
-              )}
-            </>
-          )}
-        </aside>
-      )}
-    </div>
+        )
+      }
+    </Stage>
   )
 }
 
@@ -358,25 +377,30 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
   const [shape, setShape] = useState<Look>('eco')
   const [made, setMade] = useState<{ def: string; prog: Program } | null>(null)
 
-  const probe = running(parts, links, closed, coded, world)
+  const { dead, replace, useWatch } = useBurnout()
+  const alive = parts.filter((p) => !dead.has(p.id))
+  const probe = running(alive, links, closed, coded, world)
   // the circuit's own behaviour, unless a controller is in charge
-  const prog = probe.brain ? coded : wiringProgram(parts, links)
+  const prog = probe.brain ? coded : wiringProgram(alive, links)
   const brainConds = [...new Set(probe.inputs.map((p) => ({ ...SENSORS, ...SWITCHES })[p.good]))].flatMap((s) => [s.yes, s.no])
   const brainActs = [...new Set(parts.filter((p) => probe.driven.includes(p.id)).flatMap((p) => LOADS[p.good]))]
   const working = probe.live.size > 0 && probe.acts.length > 0
   // a plain circuit counts if some switch position makes it do something; a controller counts what is wired to it
   const outputs = probe.brain ? probe.direct.length + probe.driven.length : prog.rules.length
   const move = useGestures(links.length, working)
-  const sim = solve(parts.filter((p) => !probe.driven.includes(p.id) || probe.live.has(p.id)), links, closed, probe.brain)
-  const basic = advice(parts, links)
-  const burning = parts.some((p) => sim.readings[p.id]?.over)
+  const sim = solve(alive.filter((p) => !probe.driven.includes(p.id) || probe.live.has(p.id)), links, closed, probe.brain)
+  useWatch(parts, sim)
+  const basic = advice(alive, links)
+  const burning = alive.some((p) => !POWER.includes(p.good) && sim.readings[p.id]?.over)
+  const burnt = burnText(parts, dead)
   const dim = probe.direct.some((id) => sim.readings[id]?.level > 0 && sim.readings[id].level < 0.4)
-  const tip =
-    probe.brain && probe.driven.length && !coded.rules.some((r) => r.when && r.then)
+  const tip = burnt
+    ? { tone: 'bad' as const, text: burnt }
+    : probe.brain && probe.driven.length && !coded.rules.some((r) => r.when && r.then)
       ? { tone: 'info' as const, text: 'The controller is ready. Now program it: tell it when to act.' }
       : burning && !probe.short
-        ? { tone: 'bad' as const, text: 'An LED is taking far too much current. Put a resistor in its loop before it burns out!' }
-        : dim
+        ? { tone: 'bad' as const, text: 'An LED is taking far too much current and is smoking. Put a resistor in its loop before it burns out!' }
+          : dim
           ? { tone: 'good' as const, text: 'It works, but dimly: parts in series share the voltage. Try giving each its own path.' }
           : basic
 
@@ -385,7 +409,7 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
   const tray: TrayItem[] = BENCH_GOODS.filter((g) => (practice ? true : (inv[g] ?? 0) - (used[g] ?? 0) > 0)).map((g) => ({ key: g, good: g, name: GOOD_BY_ID[g]?.name ?? g, count: practice ? undefined : (inv[g] ?? 0) - (used[g] ?? 0) }))
   const ownsAll = !!pickMaterials([...parts.map((p) => p.good), 'wire'].map((id) => ({ ids: [id] })), inv)
   const rules = prog.rules.filter((r) => r.when && r.then)
-  const canBuild = outputs > 0 && rules.length > 0 && ownsAll && !tip.text.startsWith('Short')
+  const canBuild = outputs > 0 && rules.length > 0 && ownsAll && !dead.size && !probe.short
 
   const place = (good: string, at: Spot | null) => {
     if (parts.length >= 12) return
@@ -396,6 +420,7 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
     setSpots((s) => ({ ...s, [id]: at ?? free }))
   }
   const remove = (id: string) => {
+    replace(id)
     setParts(parts.filter((p) => p.id !== id))
     setSpots(({ [id]: _, ...rest }) => rest)
     setLinks(links.filter((k) => !k.split('~').some((t) => t.split('.')[0] === id)))
@@ -407,8 +432,10 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
   const bench: BenchPart[] = parts.map((p) => ({ ...p, name: partName(parts, p), ...terminalsOf(p.good) }))
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <aside className="shrink-0 space-y-2.5 border-slate-200 bg-white p-3 lg:w-64 lg:overflow-y-auto lg:border-r">
+    <Stage
+      cardName="Invention bench"
+      card={
+        <>
         <button onClick={onBack} className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700">
           ← Projects
         </button>
@@ -437,56 +464,12 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
         <button data-finish disabled={!canBuild} onClick={() => setPanel('finish')} className={`w-full rounded-xl px-3 py-2.5 text-sm font-extrabold ${canBuild ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400'}`}>
           Finish my invention
         </button>
-        {!canBuild && <p className="text-[11px] leading-snug text-slate-500">{!outputs ? 'Make something light up, sound or move first.' : !rules.length ? 'Now give the controller at least one rule.' : 'You need to own these parts and a copper wire coil (counter 2, in the workshop).'}</p>}
-      </aside>
-
-      <div className="relative flex min-h-[28rem] min-w-0 flex-1 flex-col lg:min-h-0">
-        <Bench3D
-          className="flex-1"
-          parts={bench}
-          spots={spots}
-          setSpot={(id, at) => setSpots((s) => ({ ...s, [id]: at }))}
-          links={links}
-          setLinks={setLinks}
-          wireColor={(k) => {
-            const ends = k.split('~').map((t) => t.slice(t.indexOf('.') + 1))
-            return probe.short ? WIRE.bad : ends.includes('+') ? WIRE['+'] : ends.includes('−') ? WIRE['−'] : WIRE.signal
-          }}
-          live={probe.live}
-          blinking={probe.blinking}
-          colors={Object.fromEntries(parts.filter((p) => p.good === 'rgb').map((p) => [p.id, probe.acts.includes('red') ? '#ef4444' : '#22c55e']))}
-          closed={closed}
-          onTap={(id) => {
-            const p = parts.find((x) => x.id === id)!
-            if (p.good in SWITCHES) (sfx('switch'), setClosed({ ...closed, [id]: !closed[id] }))
-          }}
-          tray={tray}
-          onPlace={place}
-          onRemovePart={remove}
-          action={move}
-          sim={sim}
-          bar={
-            <>
-              <button className={tool} disabled={!links.length} onClick={() => setLinks(links.slice(0, -1))}>
-                ↶ Undo
-              </button>
-              <button className={tool} disabled={!parts.length} onClick={() => (setParts([]), setSpots({}), setLinks([]))}>
-                Clear bench
-              </button>
-            </>
-          }
-          trayNote={tray.length ? '' : parts.length ? 'That is every part you own.' : 'Your bag has no electronic parts yet. Buy some at counter 2 in the workshop, or tick “Practice with every part”.'}
-          overlay={
-            <>
-              <Banner {...tip} />
-              {probe.brain && <Senses conds={brainConds} world={world} setWorld={setWorld} />}
-            </>
-          }
-        />
-      </div>
-
-      {panel === 'code' && probe.brain && (
-        <aside className="shrink-0 bg-slate-100 p-3 lg:w-[26rem] lg:overflow-y-auto lg:border-l">
+        {!canBuild && <p className="text-[11px] leading-snug text-slate-500">{!outputs ? 'Make something light up, sound or move first.' : !rules.length ? 'Now give the controller at least one rule.' : 'You need to own these parts and a copper wire coil (counter 2, in the Physics Lab).'}</p>}
+        </>
+      }
+      drawer={
+        panel === 'code' && probe.brain ? (
+          <>
           <div className="mb-2 flex items-center justify-between">
             <div className="text-sm font-extrabold text-slate-900">Program the controller</div>
             <button onClick={() => setPanel('none')} className="rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-600">
@@ -495,10 +478,9 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
           </div>
           {!brainActs.length && <p className="mb-2 rounded-xl bg-amber-50 p-2 text-xs font-semibold text-amber-800">Wire an output to an OUT pin so the program has something to control.</p>}
           <CodeStudio def={codeDef} prog={coded} setProg={setCoded} world={world} setWorld={setWorld} />
-        </aside>
-      )}
-      {panel === 'finish' && (
-        <aside className="shrink-0 space-y-3 bg-slate-100 p-3 lg:w-80 lg:overflow-y-auto lg:border-l">
+          </>
+        ) : panel === 'finish' ? (
+          <div className="space-y-3">
           <div className="text-sm font-extrabold text-slate-900">Name it and give it a shape</div>
           <input data-name value={name} maxLength={24} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="My invention" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400" />
           <div className="grid grid-cols-3 gap-1.5">
@@ -522,8 +504,57 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
             Build it!
           </button>
           <p className="text-[11px] text-slate-500">Building uses up the parts and one wire coil.</p>
-        </aside>
+          </div>
+        ) : undefined
+      }
+    >
+      {(inset) => (
+        <Bench3D
+          className="flex-1"
+          inset={inset}
+          parts={bench}
+          spots={spots}
+          setSpot={(id, at) => setSpots((s) => ({ ...s, [id]: at }))}
+          links={links}
+          setLinks={setLinks}
+          wireColor={(k) => {
+            const ends = k.split('~').map((t) => t.slice(t.indexOf('.') + 1))
+            return probe.short ? WIRE.bad : ends.includes('+') ? WIRE['+'] : ends.includes('−') ? WIRE['−'] : WIRE.signal
+          }}
+          live={probe.live}
+          blinking={probe.blinking}
+          colors={Object.fromEntries(parts.filter((p) => p.good === 'rgb').map((p) => [p.id, probe.acts.includes('red') ? '#ef4444' : '#22c55e']))}
+          closed={closed}
+          onTap={(id) => {
+            const p = parts.find((x) => x.id === id)!
+            if (p.good in SWITCHES) (sfx('switch'), setClosed({ ...closed, [id]: !closed[id] }))
+          }}
+          tray={tray}
+          onPlace={place}
+          onRemovePart={remove}
+          dead={dead}
+          onReplace={replace}
+          action={move}
+          sim={sim}
+          bar={
+            <>
+              <button className={tool} disabled={!links.length} onClick={() => setLinks(links.slice(0, -1))}>
+                ↶ Undo
+              </button>
+              <button className={tool} disabled={!parts.length} onClick={() => (replace(), setParts([]), setSpots({}), setLinks([]))}>
+                Clear bench
+              </button>
+            </>
+          }
+          trayNote={tray.length ? '' : parts.length ? 'That is every part you own.' : 'Your bag has no electronic parts yet. Buy some at counter 2 in the Physics Lab, or tick “Practice with every part”.'}
+          overlay={
+            <>
+              <Banner {...tip} />
+              {probe.brain && <Senses conds={brainConds} world={world} setWorld={setWorld} />}
+            </>
+          }
+        />
       )}
-    </div>
+    </Stage>
   )
 }

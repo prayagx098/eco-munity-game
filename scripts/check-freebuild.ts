@@ -3,6 +3,8 @@ import { advice, analyse, projectDef, encodeCustom, running, wiringProgram, type
 import { linkKey } from '../src/state/projects'
 import { measure, solve } from '../src/state/circuit'
 import { FAULTS, fixed } from '../src/state/fixit'
+import { PROJECTS } from '../src/state/projects'
+import { LOADS, SWITCHES } from '../src/state/freeBuild'
 
 const parts = (...goods: string[]): FreePart[] => goods.map((good) => ({ id: good, good }))
 const wires = (...w: string[]) => w.map((x) => linkKey(...(x.split(' ') as [string, string])))
@@ -39,6 +41,16 @@ const series = measure(two, wires('battery.+ bulb.+', 'bulb.− bulb2.+', 'bulb2
 const side = measure(two, wires('battery.+ bulb.+', 'battery.+ bulb2.+', 'bulb.− battery.−', 'bulb2.− battery.−'), {})
 check('bulbs in series are dim', series.bulb.level < 0.3 && series.bulb.level > 0.2 && Math.abs(series.bulb.volts - series.bulb2.volts) < 0.01)
 check('bulbs side by side are bright', side.bulb.level > 0.85 && side.bulb2.level > 0.85)
+// every correct set project must run without overloading or starving anything, now that overloads burn out
+for (const p of PROJECTS) {
+  const shutAll = Object.fromEntries(p.parts.map((x) => [x.id, x.good in SWITCHES]))
+  const r = solve(p.parts, p.links.map(([a, b]) => linkKey(a, b)), shutAll, !!p.tests).readings
+  check(`${p.id}: nothing overloaded`, !p.parts.some((x) => r[x.id]?.over))
+  check(`${p.id}: every output works`, p.parts.every((x) => !(x.good in LOADS) || (r[x.id]?.level ?? 0) > 0.02))
+}
+check('a short circuit overheats the supply', measure(parts('battery'), wires('battery.+ battery.−'), {}).battery.over)
+check('a loaded supply is not a short', !measure(parts('battery', 'motor'), wires('battery.+ motor.+', 'motor.− battery.−'), {}).battery.over)
+check('a motor turns either way round', measure(parts('battery', 'motor'), wires('battery.+ motor.−', 'motor.+ battery.−'), {}).motor.level > 0.5)
 check('a bare LED takes too much', measure(parts('battery', 'led'), wires('battery.+ led.+', 'led.− battery.−'), {}).led.over)
 const safe = measure(parts('battery', 'led', 'resistor'), wires('battery.+ resistor.a', 'resistor.b led.+', 'led.− battery.−'), {})
 check('a resistor protects the LED', !safe.led.over && safe.led.level > 0.6)

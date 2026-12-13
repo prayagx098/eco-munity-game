@@ -8,7 +8,10 @@ export const VOLTS: Record<string, number> = { battery: 9, usb: 5, solar: 6, win
 export const OHMS: Record<string, number> = { bulb: 30, led: 60, rgb: 60, strip: 30, buzzer: 60, speaker: 40, display: 60, motor: 30, servo: 40, pump: 30, vibrator: 50, resistor: 100 }
 /** what an LED is happy with; more than this and a real one burns out */
 const LED_VOLTS = 3.4
+/** the colour light is a module with its resistors built in; only a bare LED can be overfed */
 const LEDS = ['led', 'rgb']
+/** what a controller's output pins are called (a board with one output just says OUT) */
+const OUTPUTS = ['OUT', 'OUT1', 'OUT2', 'OUT3']
 
 export interface Reading {
   volts: number
@@ -51,7 +54,8 @@ export interface Sim {
 }
 
 /** parts that only sip a little, between their power pins */
-const SIPS: Record<string, [string, string, number]> = { micro: ['V+', 'GND', 300], ...Object.fromEntries(Object.keys(SENSORS).map((g) => [g, ['VCC', 'GND', 1000]])) }
+// built when asked for: the free-build rules and this solver use each other
+const sips = (): Record<string, [string, string, number]> => ({ micro: ['V+', 'GND', 300], ...Object.fromEntries(Object.keys(SENSORS).map((g) => [g, ['VCC', 'GND', 1000]])) })
 
 /**
  * Work the whole circuit out. With `chip`, a controller has all its outputs switched on (leave out the parts it is
@@ -65,13 +69,20 @@ export function solve(parts: FreePart[], links: string[], closed: Record<string,
   const wires = links.map((k) => [k, ...k.split('~')])
   // a wire or a shut switch is a path with next to no resistance
   for (const [, a, b] of wires) tie(a, b, 500)
+  const SIPS = sips()
   for (const p of parts) {
     if (p.good in SWITCHES && closed[p.id]) tie(`${p.id}.a`, `${p.id}.b`, 500)
     if (p.good in SIPS) tie(`${p.id}.${SIPS[p.good][0]}`, `${p.id}.${SIPS[p.good][1]}`, 1 / SIPS[p.good][2])
-    if (p.good === 'micro' && chip) for (const i of [1, 2, 3]) tie(`${p.id}.V+`, `${p.id}.OUT${i}`, 500)
+    if (p.good === 'micro' && chip) for (const out of OUTPUTS) tie(`${p.id}.V+`, `${p.id}.${out}`, 500)
   }
 
-  const ends = (p: FreePart): [string, string] => (p.good === 'resistor' ? [`${p.id}.a`, `${p.id}.b`] : [`${p.id}.+`, `${p.id}.−`])
+  // set projects name some ends a and b (their bulbs, say), so take the part's own names when it has them
+  const ends = (p: FreePart & { l?: string[]; r?: string[] }): [string, string] => {
+    if (p.l?.length === 1 && p.r?.length === 1) return [`${p.id}.${p.l[0]}`, `${p.id}.${p.r[0]}`]
+    return p.good === 'resistor' ? [`${p.id}.a`, `${p.id}.b`] : [`${p.id}.+`, `${p.id}.−`]
+  }
+  /** an LED on a controller pin comes on a little board with its own resistor */
+  const onPin = (p: FreePart) => parts.some((m) => m.good === 'micro' && wires.some(([, a, b]) => OUTPUTS.some((o) => (a === `${p.id}.+` && b === `${m.id}.${o}`) || (b === `${p.id}.+` && a === `${m.id}.${o}`))))
   const supplies = parts.filter((p) => POWER.includes(p.good))
   const passive = parts.filter((p) => p.good in LOADS || p.good === 'resistor')
   const pins = new Map([...supplies, ...passive].map((p) => [p.id, ends(p).map(node) as [number, number]]))
@@ -98,7 +109,7 @@ export function solve(parts: FreePart[], links: string[], closed: Record<string,
     }
     for (const p of passive) if (!shut.has(p.id)) add(...pins.get(p.id)!, 1 / OHMS[p.good])
     volts = solveLinear(g, i)
-    const backwards = passive.filter((p) => !shut.has(p.id) && p.good !== 'resistor' && p.good !== 'bulb' && volts[pins.get(p.id)![0]] - volts[pins.get(p.id)![1]] < -1e-3)
+    const backwards = passive.filter((p) => !shut.has(p.id) && p.good !== 'resistor' && p.good !== 'bulb' && p.good !== 'motor' && p.good !== 'vibrator' && volts[pins.get(p.id)![0]] - volts[pins.get(p.id)![1]] < -1e-3)
     if (!backwards.length) break
     for (const p of backwards) shut.add(p.id)
   }
@@ -108,7 +119,8 @@ export function solve(parts: FreePart[], links: string[], closed: Record<string,
   for (const s of supplies) {
     const [plus, minus] = pins.get(s.id)!
     const v = volts[plus] - volts[minus]
-    readings[s.id] = { volts: Math.abs(v), amps: Math.abs(VOLTS[s.good] - v) * 1000, level: 0, over: false }
+    // joined straight to itself the supply's voltage collapses and it gets hot
+    readings[s.id] = { volts: Math.abs(v), amps: Math.abs(VOLTS[s.good] - v) * 1000, level: 0, over: Math.abs(v) < VOLTS[s.good] * 0.2 }
   }
   for (const p of passive) {
     const [a, b] = pins.get(p.id)!
@@ -116,7 +128,7 @@ export function solve(parts: FreePart[], links: string[], closed: Record<string,
     const milliamps = (v / OHMS[p.good]) * 1000
     const full = LEDS.includes(p.good) ? Math.min(LED_VOLTS, supply) : supply
     const level = milliamps < 1 || !full ? 0 : Math.min(1, (v / full) ** 2)
-    readings[p.id] = { volts: v, amps: milliamps, level, over: LEDS.includes(p.good) && v > LED_VOLTS + 0.6 }
+    readings[p.id] = { volts: v, amps: milliamps, level, over: p.good === 'led' && v > LED_VOLTS + 0.6 && !onPin(p) }
   }
   const flows = Object.fromEntries(wires.map(([k, a, b]) => [k, (volts[at.get(a)!] - volts[at.get(b)!]) * 500 * 1000]))
   return { readings, flows }

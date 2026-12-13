@@ -1,11 +1,8 @@
-import { useState, useEffect } from 'react'
 import { useGame, clockLabel, dayPhase, isNight, getTownEcoStatus } from '../../state/gameStore'
 import { useUI } from '../../state/ui'
 import { useStory } from '../../state/story'
 import { useMeta } from '../../state/meta'
-import { useView, VIEW_LABELS } from '../../state/viewMode'
 import { Icon, type IconName } from '../UI/Icons'
-import { isFullscreen, toggleFullscreen } from '../../utils/fullscreen'
 
 /** Top-centre pill: time of day + weather, and how many players are online */
 export function StatusPill() {
@@ -89,27 +86,11 @@ function DockButton({ icon, label, onClick, active, badge }: { icon: IconName; l
 
 /** A small icon dock under the map */
 export function Dock({ onSettings, settingsOpen }: { onSettings: () => void; settingsOpen: boolean }) {
-  const [full, setFull] = useState(false)
-
-  useEffect(() => {
-    const onFsChange = () => setFull(isFullscreen())
-    document.addEventListener('fullscreenchange', onFsChange)
-    document.addEventListener('webkitfullscreenchange', onFsChange)
-    return () => {
-      document.removeEventListener('fullscreenchange', onFsChange)
-      document.removeEventListener('webkitfullscreenchange', onFsChange)
-    }
-  }, [])
-
   const tasks = useGame((s) => s.tasks)
   const badges = useGame((s) => s.badges.length)
   const toggleBadges = useGame((s) => s.toggleBadges)
   const tasksOpen = useUI((s) => s.tasksOpen)
-  const helpOpen = useUI((s) => s.helpOpen)
   const setTasks = useUI((s) => s.setTasks)
-  const setHelp = useUI((s) => s.setHelp)
-  const mode = useView((s) => s.mode)
-  const cycle = useView((s) => s.cycle)
   const coins = useGame((s) => s.wallet.coins)
   const invOpen = useGame((s) => s.invOpen)
   const setInv = useGame((s) => s.setInv)
@@ -122,15 +103,12 @@ export function Dock({ onSettings, settingsOpen }: { onSettings: () => void; set
   const claimable = useMeta((m) => m.missions.filter((x) => !x.claimed && x.got >= x.n).length)
   const open = useMeta((m) => m.missions.filter((x) => !x.claimed).length)
   return (
-    <div className="glass pointer-events-auto grid grid-cols-4 gap-0.5 p-0.5 sm:p-1 sm:flex sm:items-center sm:gap-0.5 shadow-lg">
+    <div className="glass pointer-events-auto grid grid-cols-3 gap-0.5 p-0.5 sm:p-1 sm:flex sm:items-center sm:gap-0.5 shadow-lg">
       <DockButton icon="tasks" label="Tasks (T)" onClick={() => setTasks()} active={tasksOpen} badge={`${done}/${tasks.length}`} />
       <DockButton icon="book" label="Story book (J)" onClick={() => setBook()} active={bookOpen} badge={`${sparks}/16`} />
       <DockButton icon="target" label="Daily missions, home & trees (P)" onClick={() => setPanel(panel ? null : 'missions')} active={!!panel} badge={claimable > 0 ? `${claimable}✓` : open || undefined} />
       <DockButton icon="bag" label="Backpack (I)" onClick={() => setInv()} active={invOpen} badge={coins} />
       <DockButton icon="award" label="Badges (B)" onClick={() => toggleBadges(true)} badge={badges || undefined} />
-      <DockButton icon="camera" label={`Camera: ${VIEW_LABELS[mode].name} (V)`} onClick={cycle} />
-      <DockButton icon={full ? 'minimize' : 'fullscreen'} label={full ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'} onClick={() => toggleFullscreen()} active={full} />
-      <DockButton icon="help" label="How to play" onClick={() => setHelp()} active={helpOpen} />
       <DockButton icon="settings" label="Settings" onClick={onSettings} active={settingsOpen} />
     </div>
   )

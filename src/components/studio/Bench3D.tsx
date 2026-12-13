@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { sfx } from '../../audio/audio'
 import { linkKey } from '../../state/projects'
 import type { Sim } from '../../state/circuit'
 import { PartArt } from '../art/PartArt'
@@ -146,9 +147,16 @@ export interface BenchProps {
   overlay?: ReactNode
   trayNote?: ReactNode
   className?: string
+  /** how much of each side floating cards cover */
+  inset?: { left: number; right: number }
+  /** parts that have burnt out, and putting a new one in */
+  dead?: ReadonlySet<string>
+  onReplace?: (id: string) => void
+  /** marked places on the bench for the parts still in the tray */
+  outlines?: { key: string; name: string; at: Spot }[]
 }
 
-export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, live, blinking, colors, closed, onTap, tray, onPlace, onRemovePart, hint, action, sim, bar, overlay, trayNote, className = '' }: BenchProps) {
+export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, live, blinking, colors, closed, onTap, tray, onPlace, onRemovePart, hint, action, sim, bar, overlay, trayNote, className = '', inset, outlines = [], dead, onReplace }: BenchProps) {
   const [view, setView] = useState<ViewId>('top')
   const api = useRef<StudioApi | null>(null)
   const anchors = useAnchors()
@@ -160,6 +168,14 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
   const [metering, setMetering] = useState(false)
   const [probe, setProbe] = useState<string | null>(null)
   const [named, setNamed] = useState<string | null>(null)
+  /** the part last handled: the close-up view looks at it */
+  const [touched, setTouched] = useState<string | null>(null)
+  /** the terminal a pulled wire is about to snap on to */
+  const [snap, setSnap] = useState<string | null>(null)
+  const snapped = useRef<string | null>(null)
+  /** what is being brought from the tray, so its outline can light up */
+  const [bringing, setBringing] = useState<string | null>(null)
+  const near = (touched && spots[touched]) || { x: 0, z: 0.34 }
 
   const placed = parts.filter((p) => spots[p.id])
   const terms = new Map<string, V3>()
@@ -172,6 +188,27 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
     })
     .filter((w): w is { k: string; a: V3; b: V3 } => !!w.a && !!w.b)
 
+  /** the terminal near enough to the pointer for a wire to jump to it */
+  const nearest = (from: string, x: number, y: number) => {
+    let best: string | null = null
+    let reach = 46
+    for (const [id, el] of anchors.current.els) {
+      if (!terms.has(id) || id.split('.')[0] === from.split('.')[0]) continue
+      const r = el.getBoundingClientRect()
+      const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2))
+      if (d < reach) {
+        reach = d
+        best = id
+      }
+    }
+    return best
+  }
+  const catchOn = (id: string | null) => {
+    if (id && id !== snapped.current) sfx('switch')
+    snapped.current = id
+    setSnap(id)
+  }
+
   const probed = metering ? placed.find((p) => p.id === probe) : undefined
   const reading = probed && sim?.readings[probed.id]
   const meterAt: V3 | null = probed ? [THREE.MathUtils.clamp(spots[probed.id].x + 0.12, -1.5, 1.5), BENCH_Y, spots[probed.id].z > 0.5 ? spots[probed.id].z - 0.4 : spots[probed.id].z + 0.42] : null
@@ -181,6 +218,7 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
     points.clear()
     for (const [id, v] of terms) points.set(id, v)
     for (const p of placed) points.set(`name:${p.id}`, [spots[p.id].x, BENCH_Y, spots[p.id].z + 0.22])
+    for (const o of outlines) points.set(`outline:${o.key}`, [o.at.x, BENCH_Y, o.at.z])
     if (meterAt) points.set('meter', [meterAt[0], BENCH_Y, meterAt[2] + 0.28])
     for (const w of wires) if (w.k === picked) points.set('cut', [(w.a[0] + w.b[0]) / 2, BENCH_Y + 0.22, (w.a[2] + w.b[2]) / 2])
   })
@@ -217,13 +255,18 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
     setPicked(null)
     track(
       (e) => {
+        const near = nearest(from, e.clientX, e.clientY)
+        catchOn(near)
         const hit = api.current?.onBench(e.clientX, e.clientY)
-        if (hit) setPull({ from, to: [hit.x, BENCH_Y + 0.08, hit.z] })
+        if (near) setPull({ from, to: terms.get(near)! })
+        else if (hit) setPull({ from, to: [hit.x, BENCH_Y + 0.08, hit.z] })
       },
       (e) => {
         setPull(null)
-        const to = (document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-term]') as HTMLElement | null)?.dataset.term
+        const to = snapped.current ?? (document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-term]') as HTMLElement | null)?.dataset.term
+        catchOn(null)
         if (to && to !== from) {
+          sfx('plant')
           connect(from, to)
           setArmed(null)
         } else if (Math.hypot(e.clientX - at.x, e.clientY - at.y) < 8) {
@@ -260,13 +303,18 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
   const startFromTray = (item: TrayItem, down: React.PointerEvent) => {
     down.preventDefault()
     const start = { x: down.clientX, y: down.clientY }
+    setBringing(item.key)
     track(
       (e) => setGhost({ good: item.good, x: e.clientX, y: e.clientY }),
       (e) => {
         setGhost(null)
+        setBringing(null)
         if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return onPlace(item.key, null)
         const hit = api.current?.onBench(e.clientX, e.clientY)
-        if (hit) onPlace(item.key, clampSpot(hit))
+        if (!hit) return
+        // let go near its outline and it settles into it
+        const home = outlines.find((o) => o.key === item.key)?.at
+        onPlace(item.key, home && Math.hypot(home.x - hit.x, home.z - hit.z) < 0.4 ? home : clampSpot(hit))
       },
     )
   }
@@ -278,7 +326,9 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
     <div className={`flex min-h-0 flex-col ${className}`}>
       <Studio
         className="min-h-[18rem] flex-1"
-        views={['top', 'front', 'shoulder', 'first']}
+        views={['top', 'front', 'shoulder', 'first', 'close']}
+        focus={[near.x, BENCH_Y + 0.1, near.z]}
+        inset={inset}
         view={view}
         setView={setView}
         action={action}
@@ -293,11 +343,21 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
                 <button onClick={() => setNamed(named === p.id ? null : p.id)} className="pointer-events-auto rounded-md bg-slate-900/55 px-1.5 text-[9px] leading-4 font-bold text-slate-100">
                   {p.name}
                 </button>
+                {dead?.has(p.id) && (
+                  <button data-replace={p.id} onClick={() => onReplace?.(p.id)} className="pointer-events-auto animate-pulse rounded-md bg-amber-300 px-1.5 text-[10px] leading-4 font-extrabold text-slate-900">
+                    Burnt out · put in a new one
+                  </button>
+                )}
                 {onRemovePart && named === p.id && (
                   <button aria-label={`Take ${p.name} off the bench`} onClick={() => (onRemovePart(p.id), setNamed(null))} className="pointer-events-auto rounded-md bg-rose-500 px-1.5 text-[10px] leading-4 font-extrabold text-white">
                     ✕
                   </button>
                 )}
+              </div>
+            ))}
+            {outlines.map((o) => (
+              <div key={o.key} ref={anchor(`outline:${o.key}`)} data-outline={o.key} className={`pointer-events-none absolute top-0 left-0 rounded-md border-2 border-dashed px-1.5 text-[10px] leading-4 font-extrabold whitespace-nowrap ${bringing === o.key ? 'border-amber-300 bg-amber-300 text-slate-900' : 'border-white/70 bg-slate-900/45 text-white'}`}>
+                {o.name}
               </div>
             ))}
             {[...terms.keys()].map((id) => {
@@ -312,7 +372,7 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
                   data-term={id}
                   aria-label={id}
                   onPointerDown={(e) => startWire(id, e)}
-                  className={`absolute top-0 left-0 flex h-6 min-w-6 touch-none items-center justify-center rounded-full border-2 border-white px-1 text-[10px] leading-none font-extrabold shadow-md ${DOT[kind]} ${armed === id ? 'ring-4 ring-amber-300' : target ? 'ring-2 ring-emerald-300' : ''}`}
+                  className={`absolute top-0 left-0 flex h-6 min-w-6 touch-none items-center justify-center rounded-full border-2 border-white px-1 text-[10px] leading-none font-extrabold shadow-md sm:h-8 sm:min-w-8 sm:text-xs ${DOT[kind]} ${snap === id ? 'z-10 ring-8 ring-emerald-300' : armed === id ? 'ring-4 ring-amber-300' : target ? 'ring-2 ring-emerald-300' : ''}`}
                 >
                   {kind === 'either' ? '' : t}
                 </button>
@@ -330,7 +390,7 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
                   <span>{reading.volts.toFixed(1)} V</span>
                   <span>{Math.round(reading.amps)} mA</span>
                 </div>
-                <div className="text-[10px] leading-snug text-slate-300">{reading.over ? 'Too much! This part will burn out.' : probed.l.length === 0 ? 'Voltage and current this supply is giving' : 'Voltage across it · current through it'}</div>
+                <div className="text-[10px] leading-snug text-slate-300">{reading.over ? (probed.l.length === 0 ? 'Short circuit! The supply is overheating.' : 'Too much! This part will burn out.') : probed.l.length === 0 ? 'Voltage and current this supply is giving' : 'Voltage across it · current through it'}</div>
               </div>
             )}
             {picked && (
@@ -342,10 +402,22 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
                 Remove wire
               </button>
             )}
-            {overlay}
+            <div className="pointer-events-none absolute inset-y-0" style={{ left: inset?.left ?? 0, right: inset?.right ?? 0 }}>
+              {overlay}
+            </div>
           </>
         }
       >
+        {outlines.map((o) => (
+          <group key={o.key} position={[o.at.x, BENCH_Y + 0.004, o.at.z]}>
+            {Array.from({ length: 16 }, (_, i) => (
+              <mesh key={i} position={[Math.cos((i / 16) * Math.PI * 2) * 0.22, 0, Math.sin((i / 16) * Math.PI * 2) * 0.17]} rotation={[0, -(i / 16) * Math.PI * 2, 0]}>
+                <boxGeometry args={[0.014, 0.006, 0.045]} />
+                <meshBasicMaterial color={bringing === o.key ? '#fde047' : '#f8fafc'} toneMapped={false} />
+              </mesh>
+            ))}
+          </group>
+        ))}
         {placed.map((p) => (
           <group
             key={p.id}
@@ -353,6 +425,7 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
             onPointerDown={(e) => {
               e.stopPropagation()
               busy.current = true
+              setTouched(p.id)
               startMove(p.id, e.nativeEvent)
             }}
           >
@@ -360,7 +433,7 @@ export function Bench3D({ parts, spots, setSpot, links, setLinks, wireColor, liv
             <mesh position={[0, 0.12, 0]} visible={false}>
               <boxGeometry args={[0.36, 0.26, 0.34]} />
             </mesh>
-            <PartModel good={p.good} on={live.has(p.id)} blink={blinking?.has(p.id)} closed={closed?.[p.id]} color={colors?.[p.id]} level={sim?.readings[p.id]?.level || 1} over={sim?.readings[p.id]?.over} />
+            <PartModel good={p.good} on={live.has(p.id)} blink={blinking?.has(p.id)} closed={closed?.[p.id]} color={colors?.[p.id]} level={sim?.readings[p.id]?.level || 1} over={sim?.readings[p.id]?.over} dead={dead?.has(p.id)} />
           </group>
         ))}
         {[...terms].map(([id, v]) => (

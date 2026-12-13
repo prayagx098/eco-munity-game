@@ -200,7 +200,7 @@ function Skater({ level, going, flame, delay, trail }: { level: number; going: b
           <meshStandardMaterial color="#e4e4e7" metalness={0.85} roughness={0.25} />
         </mesh>
         <group ref={fire} visible={false}>
-          {flame && <Flame color={flame} size={1.25} />}
+          {flame && <Flame color={flame} size={2.1} />}
         </group>
       </group>
       <group ref={sparks} visible={false}>
@@ -453,7 +453,7 @@ function Magnet() {
   )
 }
 
-export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, deposit }: { items: string[]; color: string; fx: Fx[]; action?: Action; temp: number; pour: Pour | null; flame?: string; deposit?: string }) {
+export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, deposit, preheat, stirAt }: { /** how far the burner knob is being turned */ preheat?: number; /** where the spoon is while the student stirs */ stirAt?: number; items: string[]; color: string; fx: Fx[]; action?: Action; temp: number; pour: Pour | null; flame?: string; deposit?: string }) {
   const has = (f: Fx) => fx.includes(f)
   const liquids = items.filter((i) => !SUB[i].solid)
   const melted = action === 'heat' && items.includes('ice')
@@ -488,8 +488,9 @@ export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, de
     }
     const stirring = action === 'stir' && since.current.t < 1.6
     if (rod.current) {
-      rod.current.visible = stirring
-      const a = clock.elapsedTime * 11
+      rod.current.visible = stirring || stirAt !== undefined
+      // under the student's hand the spoon goes where the finger goes
+      const a = stirAt !== undefined ? stirAt - Math.PI / 2 : clock.elapsedTime * 11
       rod.current.position.set(Math.cos(a) * 0.09, 0.34, Math.sin(a) * 0.09)
     }
     if (flame.current) flame.current.scale.y = 0.85 + Math.sin(clock.elapsedTime * 23) * 0.18
@@ -505,8 +506,8 @@ export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, de
   })
   return (
     <group position={BEAKER}>
-      {action === 'heat' && (
-        <group position={[0, 0, 0]}>
+      {(action === 'heat' || preheat !== undefined) && (
+        <group position={[0, 0, 0]} scale={preheat !== undefined ? 0.25 + preheat * 0.75 : 1}>
           <group ref={flame} position={[0, 0.02, 0.24]}>
             {[-0.1, 0, 0.1].map((x, i) => (
               <mesh key={x} position={[x, 0.05, 0]}>

@@ -2,6 +2,7 @@
  * "Invent your own": students wire up any parts they like and the bench works out what would really happen.
  * Pure rules, so `npm run check:freebuild` can test them.
  */
+import { measure } from './circuit'
 import { PROJECT_BY_ID, evalRules, type Act, type CircuitPart, type Cond, type Program, type ProjectDef, type Rule, type Scenario, type Sense } from './projects'
 import type { Look } from './looks'
 
@@ -181,8 +182,8 @@ export function advice(parts: FreePart[], links: string[]): { tone: 'bad' | 'goo
   if (analyse(parts, links, {}).short || a.short) return { tone: 'bad', text: 'Short circuit! The + and − of the supply are joined with nothing in between. Remove that wire.' }
   if (parts.some((p) => p.good === 'micro') && !a.brain) return { tone: 'info', text: 'Power the controller: supply + to V+, and supply − to GND.' }
   if (!a.direct.length && !a.driven.length) return { tone: 'info', text: 'Add an output (light, buzzer, motor…) and make a loop: supply +, into the part, out of it, back to supply −.' }
-  const led = parts.some((p) => p.good === 'led' && (a.direct.includes(p.id) || a.driven.includes(p.id)))
-  if (led && !parts.some((p) => p.good === 'resistor')) return { tone: 'good', text: 'It works! Real LEDs need a resistor in their path or they burn out. Can you add one?' }
+  const readings = measure(parts, links, all)
+  if (parts.some((p) => readings[p.id]?.over)) return { tone: 'bad', text: 'An LED is taking far too much current and is smoking. Put a resistor in its loop before it burns out!' }
   return { tone: 'good', text: switches.length ? 'It works! Tap your switches to try it.' : 'It works! Current is flowing round your loop.' }
 }
 

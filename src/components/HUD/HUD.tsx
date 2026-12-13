@@ -10,7 +10,6 @@ import { CinematicOverlay } from './CinematicOverlay'
 import { PuzzlePanel } from './PuzzlePanel'
 import { RoomChip } from './RoomChip'
 import { useStory } from '../../state/story'
-import { HelpPopup } from './HelpCard'
 import { ChatPanel } from './ChatPanel'
 import { Captions, InteractPrompt, ZoneBanner } from './Prompts'
 import { StatusPill, Dock } from './Status'
@@ -101,7 +100,6 @@ export function HUD() {
       <WorkshopModal />
       <QuizModal />
       <QuizBowlModal />
-      <HelpPopup />
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </Suspense>
 

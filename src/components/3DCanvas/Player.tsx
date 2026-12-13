@@ -1,3 +1,4 @@
+import { useView } from '../../state/viewMode'
 import { useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -169,8 +170,10 @@ export function Player() {
         const norm = 1 / len
         const nx = ix * norm
         const ny = iy * norm
-        dx = (nx - ny) * SQRT1_2
-        dz = (-nx - ny) * SQRT1_2
+        // indoors the camera looks straight up the room
+        const indoors = !!useView.getState().inside
+        dx = indoors ? nx : (nx - ny) * SQRT1_2
+        dz = indoors ? -ny : (-nx - ny) * SQRT1_2
       } else {
         // behind-you / first person: W S walk where you look, A D turn
         // turning speeds up and slows down smoothly instead of snapping

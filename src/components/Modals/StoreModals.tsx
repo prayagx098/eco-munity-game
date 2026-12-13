@@ -5,17 +5,19 @@ import { useGame } from '../../state/gameStore'
 import { GOODS, usedSlots, type Good } from '../../state/goods'
 import { capacityOf } from '../../state/shop'
 import { Icon } from '../UI/Icons'
+import { useSeated } from './seated'
 
 const COUNTER_INFO = {
-  2: { title: 'Counter 2 · Electronics & Parts', sub: 'Wires, boards, bulbs and sensors to build gadgets with', color: '#2563eb' },
+  2: { title: 'Counter 2 · Electronics & Parts', sub: 'Professor Volt’s counter: wires, boards, bulbs and sensors', color: '#2563eb' },
   3: { title: 'Counter 3 · Books & Cool Stuff', sub: 'Books, science toys and other fun things', color: '#16a34a' },
 } as const
 
-export function Shell({ onClose, title, sub, children, wide, full, screen }: { onClose: () => void; title: string; sub: string; children: React.ReactNode; wide?: boolean; full?: boolean; screen?: boolean }) {
+export function Shell({ onClose, title, sub, children, wide, full, screen, seated }: { onClose: () => void; title: string; sub: string; children: React.ReactNode; wide?: boolean; full?: boolean; screen?: boolean; /** fade in over the room after the camera arrives */ seated?: boolean }) {
   const coins = useGame((s) => s.wallet.coins)
+  const arrive = useSeated()
   return (
-    <motion.div className={`pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-slate-950/40 backdrop-blur-sm ${screen ? '' : 'p-3 sm:p-5'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div initial={{ scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, opacity: 0 }} onClick={(e) => e.stopPropagation()} className={`glass-light flex w-full flex-col overflow-hidden shadow-2xl ${screen ? 'h-full !rounded-none' : `rounded-2xl sm:rounded-3xl ${full ? 'h-[92vh] max-w-6xl' : `max-h-[82vh] ${wide ? 'max-w-xl sm:max-w-2xl' : 'max-w-lg sm:max-w-xl'}`}`}`} role="dialog" aria-label={title}>
+    <motion.div className={`pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-slate-950/40 backdrop-blur-sm ${screen ? '' : 'p-3 sm:p-5'}`} {...(seated ? arrive : { initial: { opacity: 0 }, animate: { opacity: 1 } })} exit={{ opacity: 0 }} onClick={onClose}>
+      <motion.div initial={seated ? false : { scale: 0.96, y: 12 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, opacity: 0 }} onClick={(e) => e.stopPropagation()} className={`glass-light flex w-full flex-col overflow-hidden shadow-2xl ${screen ? 'h-full !rounded-none' : `rounded-2xl sm:rounded-3xl ${full ? 'h-[92vh] max-w-6xl' : `max-h-[82vh] ${wide ? 'max-w-xl sm:max-w-2xl' : 'max-w-lg sm:max-w-xl'}`}`}`} role="dialog" aria-label={title}>
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-5 sm:py-3.5">
           <div className="min-w-0 pr-2">
             <div className="truncate text-sm sm:text-base font-bold text-slate-900">{title}</div>

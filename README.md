@@ -83,8 +83,8 @@ Positions are in `src/state/world.ts` and `src/state/storySites.ts`.
 | 🔭 Wildlife watching | Look through the telescope at Lookout Point (north of the Eco Center) for an eco fact and points |
 | 🏖️ Beach | Chat with Lifeguard Lee, sort beach litter, feed the seagulls |
 | 🪙 Coins & shop | Coins come from finishing tasks (and a bonus for each challenge). Spend them in the Eco Shop (**P**) on clothes, shoes, hats, glasses, capes and more |
-| 🧪 Chemistry Research Centre | Across the north road from the store. Put on safety gear, mix school-safe materials in the beaker and fill a notebook of 86 experiments, from kitchen reactions to teacher-only demonstrations |
-| 🔧 Maker Workshop | Next to the lab. Buy electronics at counter 2, wire 75 projects on the 3D bench (watch the current flow and clip a meter on any part), invent your own, or repair broken circuits in "Fix it" |
+| 🧪 Chemistry Research Centre | A walk-in hall across the north road with 12 trial tables and Dr. Iyer at the far wall. Put on safety gear and fill a notebook of 86 experiments, from kitchen reactions to teacher-only demonstrations |
+| ⚡ Physics Lab | The hall next door, with 12 tables and Professor Volt’s parts counter (counter 2). Wire 75 projects on the 3D bench (watch the current flow and clip a meter on any part), invent your own, or repair broken circuits in "Fix it" |
 | 💬 Talk | Villagers and guides share eco facts and feelings |
 | ⚽ CYBERSQUARE school football | The school behind Maple Street has one gate in its north wall and a walkway around a big pitch. Walk into the ball to dribble it or press E to kick, and score between the posts. The ball can be taken out of the gate |
 | 🐶 The town dog | Walk up and press E to make friends; then it follows you |

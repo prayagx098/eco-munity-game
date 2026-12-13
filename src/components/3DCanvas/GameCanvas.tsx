@@ -11,6 +11,8 @@ import { useView } from '../../state/viewMode'
 import { GUIDES, groundY } from '../../state/world'
 import { PRESETS, usePreset, useSettings } from '../../state/settings'
 import { RemotePlayers } from './RemotePlayers'
+import { Halls } from './Halls'
+import { HALLS, SEAT, TABLE, benchToHall, middle, tables } from '../../state/halls'
 import { Birds, ChimneySmoke, CloudShadows, EnvDriver, FootPuffs, Puddles, Rain, WindLeaves } from './Weather'
 import { Grass, NatureClock } from './Nature'
 import { Ground } from './Ground'
@@ -82,6 +84,10 @@ function FollowCamera() {
   const iso = useRef<THREE.Camera>(camera)
   const persp = useMemo(() => new THREE.PerspectiveCamera(65, 1, 0.1, 500), [])
   const mode = useView((s) => s.mode)
+  const inside = useView((s) => s.inside)
+  const wasInside = useRef(false)
+  /** the table you are sitting at, or 0 */
+  const seat = useGame((s) => (s.labOpen || s.workshopOpen ? s.table : 0))
   const look = useRef(new THREE.Vector3())
   const eye = useRef(new THREE.Vector3())
   const bob = useRef({ phase: 0, amp: 0 })
@@ -91,14 +97,15 @@ function FollowCamera() {
     if ((camera as THREE.OrthographicCamera).isOrthographicCamera) iso.current = camera
   }, [camera])
   useEffect(() => {
-    const want = mode === 'iso' ? iso.current : persp
+    // indoors the overview becomes a room camera, which needs perspective
+    const want = mode === 'iso' && !inside ? iso.current : persp
     if (want && want !== camera) {
       persp.aspect = size.width / size.height
       persp.updateProjectionMatrix()
       set({ camera: want as THREE.PerspectiveCamera })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode])
+  }, [mode, inside])
   useEffect(() => {
     persp.aspect = size.width / size.height
     persp.updateProjectionMatrix()
@@ -279,7 +286,53 @@ function FollowCamera() {
     const rate = calm ? 14 : kind === 'walk' ? (settle.current > 0 ? 3.2 : 6) : kind === 'closeup' ? 3.8 : 3.4
     const k = 1 - Math.exp(-dt * rate)
 
-    if (isIso) {
+    const hall = HALLS.find((h) => h.id === inside)
+    const table = hall && seat ? tables(hall)[seat - 1] : undefined
+    const lens = table ? SEAT.fov : hall && isIso ? 52 : 65
+    if (persp.fov !== lens) {
+      // zoom in and out smoothly around sitting down, and jump there on the first frame indoors
+      persp.fov = wasInside.current && !calm && Math.abs(persp.fov - lens) > 0.2 ? THREE.MathUtils.damp(persp.fov, lens, 6, dt) : lens
+      persp.updateProjectionMatrix()
+    }
+    if (table) {
+      // fly down to your own table; the close-up takes over from exactly this spot
+      const fit = Math.max(1, 1.65 / (size.width / size.height))
+      const from = benchToHall(table, SEAT.eye)
+      const to = benchToHall(table, SEAT.look)
+      eye.current.set(to[0] + (from[0] - to[0]) * fit, to[1] + (from[1] - to[1]) * fit, to[2] + (from[2] - to[2]) * fit)
+      side.current.set(...to)
+      const glide = calm ? 1 : 1 - Math.exp(-dt * 5)
+      camera.position.lerp(eye.current, glide)
+      look.current.lerp(side.current, glide)
+      camera.lookAt(look.current)
+      // and you step up to your place behind it
+      player.x = THREE.MathUtils.lerp(player.x, table.x, glide)
+      player.z = THREE.MathUtils.lerp(player.z, table.z + TABLE.d / 2 + 0.75, glide)
+      player.heading = Math.PI
+      wasInside.current = true
+      settle.current = 1.4
+      target.current.set(player.x, 0, player.z)
+      return
+    }
+    if (hall && isIso && kind === 'walk') {
+      if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return
+      // look up the room from just behind you, staying near the middle so both walls stay in sight
+      const back = Math.max(1, 1.25 / (size.width / size.height))
+      const cx = middle(hall)
+      eye.current.set(THREE.MathUtils.lerp(player.x, cx, 0.45), 11 * back, player.z + 10 * back)
+      side.current.set(THREE.MathUtils.lerp(player.x, cx, 0.3), 0.8, player.z - 2.5)
+      // the first frame indoors jumps there; after that it glides
+      const glide = wasInside.current && !calm ? 1 - Math.exp(-dt * 5) : 1
+      camera.position.lerp(eye.current, glide)
+      look.current.lerp(side.current, glide)
+      camera.lookAt(look.current)
+      wasInside.current = true
+      target.current.set(player.x, 0, player.z)
+      return
+    }
+    wasInside.current = false
+
+    if (isIso && !hall) {
       const cam = camera as THREE.OrthographicCamera
       if (!cam.isOrthographicCamera) return
       target.current.lerp(shot.aim, k)
@@ -319,6 +372,12 @@ function FollowCamera() {
     const dist = THREE.MathUtils.clamp((3.7 * 62) / view.zoom, 2.2, 9)
     eye.current.set(player.x - sy * cp * dist, 1.25 + gy + ride + sp * dist + 0.3 + bobY * 0.35, player.z - cy * cp * dist)
     const aimY = 1.25 + gy + ride
+    if (hall) {
+      // keep the camera in the room
+      eye.current.x = THREE.MathUtils.clamp(eye.current.x, hall.x0 + 0.8, hall.x1 - 0.8)
+      eye.current.z = THREE.MathUtils.clamp(eye.current.z, hall.z0 + 0.8, hall.z1 - 0.8)
+      eye.current.y = Math.min(eye.current.y, 6)
+    }
     const kk = calm ? 1 : 1 - Math.exp(-dt * (settle.current > 0 ? 4 : 14))
     camera.position.lerp(eye.current, kk)
     look.current.lerp(side.current.set(player.x, aimY, player.z), settle.current > 0 ? kk : 1)
@@ -420,9 +479,23 @@ function DayNightLighting() {
       sun.current.target.position.set(player.x, 0, player.z)
     }
     const night = THREE.MathUtils.clamp(1 - (L - 0.16) / 0.84, 0, 1)
+    // indoors the lights are on and there is no sky, whatever the weather
+    const indoors = useView.getState().inside
+    if (indoors) {
+      sky.set(indoors === 'chem' ? '#a9c4d4' : '#d3bc98')
+      if (scene.fog) Object.assign(scene.fog, { near: 200, far: 400 })
+      ;(scene.fog as THREE.Fog | null)?.color.copy(sky)
+      if (hemi.current) hemi.current.intensity = 1.5
+      if (amb.current) amb.current.intensity = 0.35
+      if (sun.current) {
+        sun.current.intensity = 1.3
+        sun.current.color.set('#ffffff')
+        sun.current.position.set(player.x + 6, 26, player.z + 14)
+      }
+    }
     if (lantern.current) {
       lantern.current.position.set(player.x, 2.2, player.z)
-      lantern.current.intensity = night * 4
+      lantern.current.intensity = indoors ? 0 : night * 4
     }
     sharedMaterials.lampGlow.emissiveIntensity = 0.15 + Math.max(night, env.rain * 0.6) * 2.4
     sharedMaterials.windowGlow.emissiveIntensity = night * 0.9
@@ -498,6 +571,11 @@ function DebugStats() {
   return <Stats />
 }
 
+function Outdoors({ children }: { children: React.ReactNode }) {
+  const inside = useView((s) => s.inside)
+  return <group visible={!inside}>{children}</group>
+}
+
 /** Night-time glow around lamps and windows (High quality only) */
 function Glow() {
   const { bloom } = usePreset()
@@ -555,6 +633,9 @@ export function GameCanvas() {
       <FollowCamera />
       <DayNightLighting />
 
+      <Halls />
+      {/* everything out of doors: put away while you are in a hall */}
+      <Outdoors>
       <Sky />
       <Outskirts />
       <Ground />
@@ -598,19 +679,20 @@ export function GameCanvas() {
       <Saplings />
       <TrashItems />
       <NPCs />
-      <RemotePlayers />
       <Animals />
-      <Player />
-
-      <Floaters />
-      <Bursts />
       <Rain />
       <WindLeaves />
       <CloudShadows />
       <Birds />
       <ChimneySmoke />
-      <FootPuffs />
       <Fireflies />
+      </Outdoors>
+      <RemotePlayers />
+      <Player />
+
+      <Floaters />
+      <Bursts />
+      <FootPuffs />
       <Glow />
     </Canvas>
   )

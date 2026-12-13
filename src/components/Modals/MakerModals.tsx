@@ -17,7 +17,7 @@ function Shelf() {
   const dump = useGame((s) => s.dumpProject)
   const [sure, setSure] = useState<string | null>(null)
   const onPads = projects.filter((p) => p.pad !== null).length
-  if (!projects.length) return <div className="m-4 rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">No projects yet. Walk to the Maker Workshop, across the north road, and build your first one!</div>
+  if (!projects.length) return <div className="m-4 rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">No projects yet. Walk to the Physics Lab, across the north road, and build your first one!</div>
   return (
     <div className="space-y-3 p-4">
       <div className="text-xs text-slate-500">
@@ -93,7 +93,7 @@ export function InventoryModal() {
   return (
     <AnimatePresence>
       {open && (
-        <Shell onClose={() => setInv(false)} title="Backpack & Projects" sub="Gather parts · build at the Maker Workshop · show projects in the Maker Yard" wide>
+        <Shell onClose={() => setInv(false)} title="Backpack & Projects" sub="Gather parts · build at the Physics Lab · show projects in the Maker Yard" wide>
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-2.5">
             <div className="flex gap-1">
               {(
@@ -118,7 +118,7 @@ export function InventoryModal() {
                   {packs.length ? `Backpacks you own: ${packs.map((b) => ITEM_BY_ID[b].name).join(', ')}.` : 'You only have your hands: 6 slots. Buy a backpack at counter 1 in the store.'} Spare parts you will not use can go in the <b>e-waste bin</b> at the Maker Yard.
                 </div>
                 {items.length === 0 ? (
-                  <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">Nothing here yet. The store sells bags, books and toys; electronic parts are at counter 2 in the Maker Workshop.</div>
+                  <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-400">Nothing here yet. The store sells bags, books and toys; electronic parts are at counter 2 in the Physics Lab.</div>
                 ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                     {items.map(([id, n]) => {

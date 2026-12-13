@@ -1,4 +1,4 @@
-/** Things sold at counter 2 (electronics & parts, in the Maker Workshop) and counter 3 (books & cool stuff, in the store) */
+/** Things sold at counter 2 (electronics & parts, in the Physics Lab) and counter 3 (books & cool stuff, in the store) */
 export interface Good {
   id: string
   counter: 2 | 3
