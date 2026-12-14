@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Group, Mesh } from 'three'
-import { REACTIVE, SUB, type Action, type Fx } from '../../state/lab'
+import { REACTIVE, SUB, colorOf, type Action, type Fx } from '../../state/lab'
 import { sfx } from '../../audio/audio'
 import { BENCH_Y, type V3 } from './Studio'
 
@@ -273,12 +273,61 @@ function Deposit({ color, level }: { color: string; level: number }) {
   )
 }
 
+/** food colouring chased round the top of the milk by soap */
+function Swirl({ level }: { level: number }) {
+  const g = useRef<Group>(null)
+  const t = useRef(0)
+  useFrame((_, dt) => {
+    t.current += dt
+    const out = 0.35 + Math.min(0.65, t.current / 4)
+    g.current?.children.forEach((c, i) => {
+      const a = i * 0.9 + t.current * (0.9 - (i % 5) * 0.12)
+      const r = (R - 0.04) * out * (0.45 + ((i * 7) % 10) / 18)
+      c.position.set(Math.cos(a) * r, level + 0.018, Math.sin(a) * r)
+    })
+  })
+  return (
+    <group ref={g}>
+      {Array.from({ length: 36 }, (_, i) => (
+        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.022, 10]} />
+          <meshBasicMaterial color={['#ef4444', '#3b82f6', '#facc15', '#22c55e'][i % 4]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** colour leaving the crystals at the bottom and thinning out as it goes */
+function Spread({ level }: { level: number }) {
+  const cloud = useRef<Mesh>(null)
+  const t = useRef(0)
+  useFrame((_, dt) => {
+    t.current += dt
+    const k = Math.min(1, t.current / 6)
+    cloud.current?.scale.set(1 + k * 2.2, 1 + k * (level / 0.06 - 1), 1 + k * 2.2)
+    if (cloud.current) (cloud.current.material as THREE.MeshStandardMaterial).opacity = 0.95 * (1 - k)
+  })
+  return (
+    <mesh ref={cloud} position={[0, 0.045, 0]}>
+      <sphereGeometry args={[0.065, 16, 12]} />
+      <meshStandardMaterial color="#581c87" transparent depthWrite={false} />
+    </mesh>
+  )
+}
+
 /** pieces of metal: ribbon curls, turnings or granules */
-function Metal({ id, y }: { id: string; y: number }) {
+function Metal({ id, y, dissolving }: { id: string; y: number; dissolving?: boolean }) {
+  const g = useRef<Group>(null)
+  const left = useRef(1)
+  useFrame((_, dt) => {
+    left.current = dissolving ? Math.max(0, left.current - dt / 6) : 1
+    g.current?.children.forEach((c) => c.scale.setScalar(Math.max(0.001, left.current)))
+  })
   const color = SUB[id].color
   const curly = id === 'magnesium' || id === 'cumetal'
   return (
-    <group position={[0, y, 0]}>
+    <group ref={g} position={[0, y, 0]}>
       {scatter(curly ? 5 : 8, R * 0.55, (i) => 0.035 + (i % 3) * 0.018).map((p, i) => (
         <mesh key={i} position={p} rotation={[i, i * 1.7, i * 0.6]} castShadow>
           {curly ? <torusGeometry args={[0.04, 0.009, 6, 16, Math.PI * 1.6]} /> : <dodecahedronGeometry args={[0.03]} />}
@@ -289,11 +338,27 @@ function Metal({ id, y }: { id: string; y: number }) {
   )
 }
 
+/** a dry powder or solid turning, little by little, into what heat makes of it */
+function Charred({ from, to }: { from: string; to: string }) {
+  const mat = useRef<THREE.MeshStandardMaterial>(null)
+  const t = useRef(0)
+  useFrame((_, dt) => {
+    t.current += dt
+    mat.current?.color.set(from).lerp(new THREE.Color(to), Math.min(1, t.current / 2.5))
+  })
+  return (
+    <mesh position={[0, 0.035, 0]} scale={[1.15, 0.42, 1.15]}>
+      <sphereGeometry args={[0.12, 16, 10]} />
+      <meshStandardMaterial ref={mat} color={from} roughness={1} />
+    </mesh>
+  )
+}
+
 const SOLUBLE = ['salt', 'sugar', 'soda', 'epsom', 'turmeric', 'washsoda', 'cacl2', 'kcl', 'licl', 'srcl', 'cucl', 'nh4cl', 'borax']
 /** solids that have a shape of their own below */
 const SHAPED = ['nail', 'potato', 'apple', 'eggshell', 'chalk', 'ice', 'raisins', 'pepper', 'filings', 'dryice', 'magnesium', 'zinc', 'cumetal', 'calcium', ...REACTIVE]
 
-function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; action?: Action; level: number }) {
+function Solids({ items, fx, action, level, deposit }: { items: string[]; fx: Fx[]; action?: Action; level: number; deposit?: string }) {
   const has = (f: Fx) => fx.includes(f)
   const raisins = useRef<Group>(null)
   const pepper = useRef<Group>(null)
@@ -309,17 +374,19 @@ function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; actio
   })
   const liquid = level > 0
   const mounds = items.filter((i) => SUB[i].solid && !SHAPED.includes(i) && !(liquid && SOLUBLE.includes(i) && !has('crystals')))
-  const browned = action === 'wait' && !items.includes('lemon')
+  // cut apple browns in air, not under a liquid
+  const browned = has('browned') || (action === 'wait' && !liquid)
+  if (has('char')) return <Charred from={SUB[items.find((i) => SUB[i].solid) ?? 'sugar'].color} to={deposit ?? '#18181b'} />
   return (
     <group>
-      {mounds.map((id, n) => (
+      {(has('filtered') ? [] : mounds).map((id, n) => (
         <mesh key={id} position={[(n % 3) * 0.05 - 0.05, 0.035, (n % 2) * 0.06 - 0.03]} scale={[1, 0.42, 1]}>
           <sphereGeometry args={[0.12, 16, 10]} />
           <meshStandardMaterial color={SUB[id].color} roughness={1} />
         </mesh>
       ))}
       {['magnesium', 'zinc', 'cumetal', 'calcium'].filter((i) => items.includes(i)).map((id) => (
-        <Metal key={id} id={id} y={0} />
+        <Metal key={id} id={id} y={0} dissolving={id === 'magnesium' && action !== 'splint' && has('bubbles') && (items.includes('hcl') || items.includes('h2so4'))} />
       ))}
       {items.includes('dryice') &&
         [[-0.07, 0.03], [0.07, -0.03], [0, 0.08]].map(([x, z], i) => (
@@ -328,7 +395,7 @@ function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; actio
             <meshStandardMaterial color="#f8fafc" roughness={0.9} />
           </mesh>
         ))}
-      {items.includes('nail') && (
+      {items.includes('nail') && action !== 'magnet' && (
         <mesh position={[0.02, 0.16, 0]} rotation={[0, 0, 0.55]}>
           <cylinderGeometry args={[0.022, 0.006, 0.36, 8]} />
           <meshStandardMaterial color={has('copper') ? '#c2621f' : has('rust') ? '#9a3412' : '#a1a1aa'} metalness={0.6} roughness={has('rust') ? 0.9 : 0.35} />
@@ -337,7 +404,7 @@ function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; actio
       {items.includes('potato') && (
         <mesh position={[0.04, 0.035, 0]}>
           <cylinderGeometry args={[0.11, 0.11, 0.05, 18]} />
-          <meshStandardMaterial color={items.includes('iodine') ? '#312e81' : '#fde68a'} />
+          <meshStandardMaterial color={items.includes('iodine') && !items.includes('lemon') ? '#312e81' : '#fde68a'} />
         </mesh>
       )}
       {items.includes('apple') && (
@@ -347,9 +414,9 @@ function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; actio
         </mesh>
       )}
       {items.includes('eggshell') && (
-        <mesh position={[0, 0.06, 0]} scale={action === 'wait' ? 0.7 : 1}>
+        <mesh position={[0, 0.06, 0]} scale={has('soften') ? 0.7 : 1}>
           <sphereGeometry args={[0.1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
-          <meshStandardMaterial color={action === 'wait' ? '#fff7ed' : '#e8c39a'} side={THREE.DoubleSide} />
+          <meshStandardMaterial color={has('soften') ? '#fff7ed' : '#e8c39a'} side={THREE.DoubleSide} />
         </mesh>
       )}
       {items.includes('chalk') && (
@@ -360,6 +427,7 @@ function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; actio
       )}
       {items.includes('ice') &&
         action !== 'heat' &&
+        !(has('melt') && !items.includes('salt')) &&
         [[-0.08, 0.02], [0.08, -0.04], [0.01, 0.09]].map(([x, z], i) => (
           <mesh key={i} position={[x, Math.max(0.05, level - 0.02) + i * 0.015, z]} rotation={[i, i * 2, 0]}>
             <boxGeometry args={[0.09, 0.09, 0.09]} />
@@ -394,6 +462,7 @@ function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; actio
           </mesh>
         ))}
       {has('curds') &&
+        !has('filtered') &&
         scatter(26, R * 0.85, (i) => (has('filtered') ? 0.03 + (i % 3) * 0.02 : 0.05 + ((i * 29) % 100) / 100 * Math.max(0.05, level - 0.08))).map((p, i) => (
           <mesh key={i} position={p}>
             <sphereGeometry args={[0.022 + (i % 3) * 0.006, 8, 6]} />
@@ -419,7 +488,7 @@ function Solids({ items, fx, action, level }: { items: string[]; fx: Fx[]; actio
 }
 
 /** the magnet sweeping in and lifting the iron out */
-function Magnet() {
+function Magnet({ iron, nail }: { iron: boolean; nail: boolean }) {
   const g = useRef<Group>(null)
   const t = useRef(0)
   useFrame((_, dt) => {
@@ -427,7 +496,8 @@ function Magnet() {
     const down = THREE.MathUtils.smoothstep(t.current, 0, 0.8)
     const up = THREE.MathUtils.smoothstep(t.current, 1.1, 1.9)
     g.current?.position.set(0, 0.85 - down * 0.62 + up * 0.55, 0)
-    g.current?.children[3] && (g.current.children[3].visible = t.current > 0.85)
+    const load = g.current?.children[3]
+    if (load) load.visible = t.current > 0.85
   })
   return (
     <group ref={g}>
@@ -442,7 +512,13 @@ function Magnet() {
         <meshStandardMaterial color="#dc2626" />
       </mesh>
       <group>
-        {scatter(34, 0.11, (i) => -((i % 6) * 0.014)).map((p, i) => (
+        {nail && (
+          <mesh position={[0, -0.02, 0]} rotation={[0, 0, 1.45]}>
+            <cylinderGeometry args={[0.022, 0.006, 0.36, 8]} />
+            <meshStandardMaterial color="#a1a1aa" metalness={0.6} />
+          </mesh>
+        )}
+        {iron && scatter(34, 0.11, (i) => -((i % 6) * 0.014)).map((p, i) => (
           <mesh key={i} position={p} rotation={[0, i, 1.4]}>
             <boxGeometry args={[0.04, 0.008, 0.008]} />
             <meshStandardMaterial color="#27272a" metalness={0.7} />
@@ -456,10 +532,14 @@ function Magnet() {
 export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, deposit, preheat, stirAt }: { /** how far the burner knob is being turned */ preheat?: number; /** where the spoon is while the student stirs */ stirAt?: number; items: string[]; color: string; fx: Fx[]; action?: Action; temp: number; pour: Pour | null; flame?: string; deposit?: string }) {
   const has = (f: Fx) => fx.includes(f)
   const liquids = items.filter((i) => !SUB[i].solid)
-  const melted = action === 'heat' && items.includes('ice')
+  const melted = items.includes('ice') && (action === 'heat' || has('melt'))
   const count = liquids.length + (melted ? 1 : 0)
   const want = count ? Math.min(H - 0.08, 0.14 + count * 0.07) : 0
-  const layers = has('layers') ? (['honey', 'water', 'oil'] as const).filter((i) => items.includes(i)) : []
+  // oil keeps to itself the moment it is poured, unless soap or something else joins in
+  const unmixed = items.includes('oil') && liquids.every((i) => i === 'oil' || i === 'water' || i === 'honey')
+  const layers = has('layers') || unmixed ? (['honey', 'water', 'oil'] as const).filter((i) => items.includes(i)) : []
+  // heated to crystals, the water really goes
+  const fill = has('crystals') ? 0.03 : want
   const liquid = useRef<Mesh>(null)
   const surface = useRef<Mesh>(null)
   const rod = useRef<Group>(null)
@@ -472,11 +552,16 @@ export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, de
   const since = useRef({ key: '', t: 0 })
   useFrame(({ clock }, dt) => {
     const key = `${action}-${items.join()}`
-    if (since.current.key !== key) since.current = { key, t: 0 }
+    if (since.current.key !== key) {
+      since.current = { key, t: 0 }
+      if (has('spread')) tint.current.set('#e0f2fe')
+    }
     since.current.t += dt
-    level.current = THREE.MathUtils.damp(level.current, want, 4, dt)
+    level.current = THREE.MathUtils.damp(level.current, fill, has('crystals') ? 0.55 : 4, dt)
     const h = Math.max(0.001, level.current)
-    tint.current.lerp(new THREE.Color(color), 1 - Math.exp(-dt * 3))
+    // a metal's base only colours an indicator once it has been at work for a while
+    const early = has('skate') && since.current.t < 7
+    tint.current.lerp(new THREE.Color(early ? colorOf(items) : color), 1 - Math.exp(-dt * (has('spread') ? 0.45 : 3)))
     if (liquid.current) {
       liquid.current.scale.y = h
       liquid.current.position.y = h / 2 + 0.012
@@ -533,18 +618,22 @@ export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, de
         ))
       ) : (
         <>
-          <mesh ref={liquid} visible={count > 0}>
+          <mesh ref={liquid} visible={count > 0 && action !== 'burn'}>
             <cylinderGeometry args={[R - 0.012, R - 0.012, 1, 28]} />
             <meshStandardMaterial transparent opacity={has('cloudy') ? 0.97 : 0.72} roughness={has('cloudy') ? 0.9 : 0.1} />
           </mesh>
-          <mesh ref={surface} visible={count > 0} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh ref={surface} visible={count > 0 && action !== 'burn'} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[R - 0.014, 28]} />
             <meshStandardMaterial roughness={0.05} />
           </mesh>
         </>
       )}
       {/* what is held in the flame is not lying in the beaker */}
-      <Solids items={action === 'burn' ? [] : items} fx={fx} action={action} level={want} />
+      <Solids items={action === 'burn' ? [] : items} fx={fx} action={action} level={want} deposit={deposit} />
+      {has('swirl') && want > 0 && <Swirl level={want} />}
+      {has('spread') && want > 0 && <Spread key={items.join()} level={want} />}
+      {/* gas escaping from a dry powder or a melt */}
+      {has('char') && has('bubbles') && <Particles n={14} r={0.1} color="#ffffff" size={0.012} from={0.07} to={0.2} speed={0.8} />}
       {items.filter((i) => REACTIVE.includes(i)).map((i) => (
         <Skater key={`${i}-${has('skate')}`} level={want} going={has('skate')} flame={has('flame') ? burning : undefined} delay={i === 'sodium' ? 3.4 : 0.5} trail={items.includes('phenol')} />
       ))}
@@ -695,7 +784,7 @@ export function Lab3D({ items, color, fx, action, temp, pour, flame: burning, de
           ))}
         </group>
       )}
-      {action === 'magnet' && <Magnet key={items.join()} />}
+      {action === 'magnet' && <Magnet key={items.join()} iron={items.includes('filings') && !has('char')} nail={items.includes('nail') && !has('char')} />}
       {has('filtered') && (
         <group position={[0, H + 0.2, 0]}>
           <mesh>

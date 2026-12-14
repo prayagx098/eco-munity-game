@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../../state/gameStore'
 import { sfx } from '../../audio/audio'
-import { ACTIONS, EXPERIMENTS, EXPERIMENT_COINS, GROUPS, REACTIVE, SUB, SUBSTANCES, colorOf, findExperiment, needsWasteJar, phOf, unsafe, unsafeMix, stagesOf, formulaOf, hazardOf, HAZARD_LABEL, type Hazard, type Action, type Experiment, type Fx, type Substance } from '../../state/lab'
+import { ACTIONS, ALKALI, EXPERIMENTS, EXPERIMENT_COINS, lasting, GROUPS, REACTIVE, SUB, SUBSTANCES, colorOf, findExperiment, needsWasteJar, phOf, unsafe, unsafeMix, stagesOf, formulaOf, hazardOf, HAZARD_LABEL, type Hazard, type Action, type Experiment, type Fx, type Substance } from '../../state/lab'
 import { Icon } from '../UI/Icons'
 import { Jar, SafetyArt } from '../art/LabArt'
 import { LabBook } from './LabBook'
@@ -95,6 +95,8 @@ function Lab() {
   const [items, setItems] = useState<string[]>([])
   const [action, setAction] = useState<Action | undefined>()
   const [exp, setExp] = useState<Experiment | undefined>()
+  /** the last thing that really happened in this beaker: what it left behind stays */
+  const [kept, setKept] = useState<Experiment | undefined>()
   const [fresh, setFresh] = useState(false)
   const [warn, setWarn] = useState<string | null>(null)
   const [strip, setStrip] = useState(false)
@@ -217,6 +219,9 @@ function Lab() {
       setItems(next)
       setAction(act)
       setExp(e)
+      // salt and sand can be wetted again; everything else stays as it was made
+      setKept((k) => e ?? (!act && lasting(k).some((f) => f === 'crystals' || f === 'filtered') ? undefined : k))
+      if (e?.id === 'pop') sfx('pop')
       setFolded(false)
       setRun((n) => n + 1)
       setFresh(!!e && discover(e.id))
@@ -249,6 +254,8 @@ function Lab() {
     if (!contents.current.length) return setWarn('Put something in the beaker first.')
     const stop = unsafe(contents.current, a)
     if (stop) return (sfx('wrong'), setWarn(stop))
+    const spent = contents.current.find((i) => REACTIVE.includes(i))
+    if (spent && contents.current.includes('water')) return setWarn(`The ${SUB[spent].name.toLowerCase()} has all reacted. Empty the beaker to try again.`)
     setWarn(null)
     // the burner and the spoon are the student's to work
     if (!byHand && (a === 'heat' || a === 'stir')) {
@@ -276,15 +283,33 @@ function Lab() {
     setItems([])
     setAction(undefined)
     setExp(undefined)
+    setKept(undefined)
     setFresh(false)
     setStrip(false)
     setPour(null)
   }
 
   const ph = phOf(items)
-  const fx: Fx[] = exp?.fx ?? (action === 'heat' && items.includes('water') ? ['steam', 'bubbles'] : [])
+  const boils = !exp && action === 'heat' && items.some((i) => !SUB[i].solid || i === 'ice')
+  const fx: Fx[] = exp ? (exp.fx ?? []) : [...lasting(kept), ...(boils ? (['steam', 'bubbles'] as const) : [])]
+  const look = exp ?? kept
+  // an indicator in the water tells of the base a metal leaves there
+  const indicator = items.some((i) => [...REACTIVE, 'calcium'].includes(i)) ? items.find((i) => i in ALKALI) : undefined
+  const tint = (look && indicator ? ALKALI[indicator] : look?.color) ?? colorOf(items)
   const nothing = !exp && !!action && items.length > 0
-  const temp = exp?.temp ?? (action === 'heat' && items.includes('water') ? 100 : items.includes('ice') ? 0 : 25)
+  const nothingSays =
+    action === 'magnet'
+      ? fx.includes('char')
+        ? 'The magnet cannot pull the iron out: it is part of a new substance now.'
+        : items.includes('filings')
+          ? 'The magnet lifts the iron filings out.'
+          : items.includes('nail')
+            ? 'The iron nail jumps to the magnet.'
+            : 'Nothing here is pulled by the magnet.'
+      : boils
+        ? 'It boils, but nothing new is made.'
+        : 'Nothing new happens. Try another mix, or another action.'
+  const temp = exp?.temp ?? (action === 'heat' && items.length ? (boils ? 100 : 150) : items.includes('ice') ? 0 : 25)
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
@@ -419,7 +444,7 @@ function Lab() {
               {!items.length && !pour && <div className="pointer-events-none absolute inset-x-0 bottom-12 text-center text-xs font-semibold text-white/80">Tap a jar, or hold it over the beaker to pour</div>}
               <div className="pointer-events-none absolute inset-x-2 bottom-12 flex flex-col items-center gap-2">
                 {warn && <div className="max-w-md rounded-2xl border border-amber-400 bg-slate-900/90 p-3 text-center text-sm font-semibold text-amber-200">{warn}</div>}
-                {nothing && !warn && !pending.current && <div className="max-w-md rounded-2xl bg-slate-900/85 p-3 text-center text-sm text-slate-200">Nothing new happens. Try another mix, or another action.</div>}
+                {nothing && !warn && !pending.current && <div className="max-w-md rounded-2xl bg-slate-900/85 p-3 text-center text-sm text-slate-200">{nothingSays}</div>}
                 {strip && ph !== null && (
                   <div className="w-full max-w-md rounded-2xl bg-slate-900/90 p-3">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-200">
@@ -499,7 +524,7 @@ function Lab() {
           }
         >
           <LabTools used={action} wanted={wantAction} onUse={(a) => act(a)} />
-          <Lab3D items={items} color={exp?.color ?? colorOf(items)} fx={fx} action={action} temp={temp} pour={pour} flame={exp?.flame} deposit={exp?.deposit} preheat={hand === 'heat' ? turned : undefined} stirAt={hand === 'stir' ? spoon : undefined} />
+          <Lab3D items={items} color={tint} fx={fx} action={action} temp={temp} pour={pour} flame={exp?.flame} deposit={look?.deposit} preheat={hand === 'heat' ? turned : undefined} stirAt={hand === 'stir' ? spoon : undefined} />
         </Studio>
         <div className="flex shrink-0 flex-wrap justify-center gap-1.5 bg-slate-900 p-2">
           {ACTIONS.map((a) => (
