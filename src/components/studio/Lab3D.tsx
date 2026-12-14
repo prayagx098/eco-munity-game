@@ -495,7 +495,7 @@ function Magnet({ iron, nail }: { iron: boolean; nail: boolean }) {
     t.current += dt
     const down = THREE.MathUtils.smoothstep(t.current, 0, 0.8)
     const up = THREE.MathUtils.smoothstep(t.current, 1.1, 1.9)
-    g.current?.position.set(0, 0.85 - down * 0.62 + up * 0.55, 0)
+    g.current?.position.set(0, 0.85 - down * 0.62 + up * 0.36, 0)
     const load = g.current?.children[3]
     if (load) load.visible = t.current > 0.85
   })
