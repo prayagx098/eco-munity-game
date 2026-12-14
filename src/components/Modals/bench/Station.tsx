@@ -426,7 +426,7 @@ export function InventStation({ onBack, goShelf }: { onBack: () => void; goShelf
     setLinks(links.filter((k) => !k.split('~').some((t) => t.split('.')[0] === id)))
   }
 
-  if (made) return <Done def={projectDef(made.def)!} prog={made.prog} onShelf={goShelf} again="Invent another" onNext={() => (setMade(null), setParts([]), setSpots({}), setLinks([]), setPanel('none'), setName(''))} />
+  if (made) return <Done def={projectDef(made.def)!} prog={made.prog} onShelf={goShelf} again="Invent another" onNext={() => (replace(), setMade(null), setParts([]), setSpots({}), setLinks([]), setPanel('none'), setName(''))} />
 
   const codeDef: ProjectDef = { ...PROJECTS[0], id: 'invention', name: 'My invention', tests: [], conds: brainConds, acts: [...brainActs, 'off'], twin: true }
   const bench: BenchPart[] = parts.map((p) => ({ ...p, name: partName(parts, p), ...terminalsOf(p.good) }))

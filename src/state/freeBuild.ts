@@ -183,7 +183,7 @@ export function advice(parts: FreePart[], links: string[]): { tone: 'bad' | 'goo
   if (parts.some((p) => p.good === 'micro') && !a.brain) return { tone: 'info', text: 'Power the controller: supply + to V+, and supply − to GND.' }
   if (!a.direct.length && !a.driven.length) return { tone: 'info', text: 'Add an output (light, buzzer, motor…) and make a loop: supply +, into the part, out of it, back to supply −.' }
   const readings = measure(parts, links, all)
-  if (parts.some((p) => readings[p.id]?.over)) return { tone: 'bad', text: 'An LED is taking far too much current and is smoking. Put a resistor in its loop before it burns out!' }
+  if (parts.some((p) => readings[p.id]?.over)) return { tone: 'bad', text: 'This LED has nothing to limit its current: it will burn out when power reaches it. Put a resistor in its loop.' }
   return { tone: 'good', text: switches.length ? 'It works! Tap your switches to try it.' : 'It works! Current is flowing round your loop.' }
 }
 

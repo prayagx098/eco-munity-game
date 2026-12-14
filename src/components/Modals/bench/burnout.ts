@@ -13,7 +13,11 @@ export function useBurnout() {
   const timers = useRef(new Map<string, number>())
   useEffect(() => {
     const t = timers.current
-    return () => t.forEach((id) => window.clearTimeout(id))
+    return () => {
+      t.forEach((id) => window.clearTimeout(id))
+      // forget them too, so a fault that is still there gets a new countdown
+      t.clear()
+    }
   }, [])
   /** tell it what the circuit is doing now; anything left overloaded long enough dies */
   const useWatch = (parts: { id: string; good: string }[], sim: Sim | undefined) => {
